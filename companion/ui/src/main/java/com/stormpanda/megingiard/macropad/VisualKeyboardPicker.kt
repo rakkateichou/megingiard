@@ -45,10 +45,18 @@ private val VKP_BORDER_WIDTH = 1.dp
 private val VKP_SELECTED_BORDER_WIDTH = 2.dp
 private val VKP_KEY_TEXT_HPADDING = 2.dp
 
+// Numpad block: 3 digit columns plus an operator column whose + and Enter keys span two rows.
+private const val VKP_NUMPAD_WIDTH_FRACTION = 0.4f
+private const val VKP_NUMPAD_DIGIT_COLUMNS = 3f
+private const val VKP_TALL_KEY_ROWS = 2
+private val VKP_TALL_KEY_HEIGHT = VKP_KEY_HEIGHT * VKP_TALL_KEY_ROWS + VKP_ROW_SPACING
+
 internal data class KeyItem(
     val code: Int,
     val label: String,
     val weight: Float = 1f,
+    // Label stored on the button / macro step; differs from [label] where the picker key alone is ambiguous (numpad).
+    val actionLabel: String = label,
 )
 
 private val VKP_MAIN_ROWS =
@@ -155,6 +163,42 @@ private val VKP_NAV_CLUSTER =
         KeyItem(LinuxKeycodes.KEY_102ND, "< >", 1f),
     )
 
+private val VKP_NUMPAD_DIGIT_ROWS =
+    listOf(
+        listOf(
+            KeyItem(LinuxKeycodes.KEY_NUMLOCK, "NumLk", 1f),
+            KeyItem(LinuxKeycodes.KEY_KPSLASH, "/", 1f, actionLabel = "Num /"),
+            KeyItem(LinuxKeycodes.KEY_KPASTERISK, "*", 1f, actionLabel = "Num *"),
+        ),
+        listOf(
+            KeyItem(LinuxKeycodes.KEY_KP7, "7", 1f, actionLabel = "Num 7"),
+            KeyItem(LinuxKeycodes.KEY_KP8, "8", 1f, actionLabel = "Num 8"),
+            KeyItem(LinuxKeycodes.KEY_KP9, "9", 1f, actionLabel = "Num 9"),
+        ),
+        listOf(
+            KeyItem(LinuxKeycodes.KEY_KP4, "4", 1f, actionLabel = "Num 4"),
+            KeyItem(LinuxKeycodes.KEY_KP5, "5", 1f, actionLabel = "Num 5"),
+            KeyItem(LinuxKeycodes.KEY_KP6, "6", 1f, actionLabel = "Num 6"),
+        ),
+        listOf(
+            KeyItem(LinuxKeycodes.KEY_KP1, "1", 1f, actionLabel = "Num 1"),
+            KeyItem(LinuxKeycodes.KEY_KP2, "2", 1f, actionLabel = "Num 2"),
+            KeyItem(LinuxKeycodes.KEY_KP3, "3", 1f, actionLabel = "Num 3"),
+        ),
+        listOf(
+            KeyItem(LinuxKeycodes.KEY_KP0, "0", 2f, actionLabel = "Num 0"),
+            KeyItem(LinuxKeycodes.KEY_KPDOT, ".", 1f, actionLabel = "Num ."),
+        ),
+    )
+
+private val VKP_NUMPAD_MINUS = KeyItem(LinuxKeycodes.KEY_KPMINUS, "-", 1f, actionLabel = "Num -")
+private val VKP_NUMPAD_PLUS = KeyItem(LinuxKeycodes.KEY_KPPLUS, "+", 1f, actionLabel = "Num +")
+private val VKP_NUMPAD_ENTER = KeyItem(LinuxKeycodes.KEY_KPENTER, "Enter", 1f, actionLabel = "Num Enter")
+
+/** Every key the numpad block offers, for tests. */
+internal val VKP_NUMPAD_KEYS: List<KeyItem> =
+    VKP_NUMPAD_DIGIT_ROWS.flatten() + listOf(VKP_NUMPAD_MINUS, VKP_NUMPAD_PLUS, VKP_NUMPAD_ENTER)
+
 @Composable
 internal fun VisualKeyboardPicker(
     selectedKeycode: Int,
@@ -198,6 +242,72 @@ internal fun VisualKeyboardPicker(
             accentColor = accentColor,
             onSelectKey = onSelectKey,
         )
+
+        GamepadSectionHeader(
+            text = stringResource(R.string.macropad_picker_keyboard_numpad_title),
+            color = accentColor,
+        )
+
+        // ── Numpad Block ──────────────────────────────────────────────────────
+        NumpadBlock(
+            selectedKeycode = selectedKeycode,
+            accentColor = accentColor,
+            onSelectKey = onSelectKey,
+            modifier = Modifier.fillMaxWidth(VKP_NUMPAD_WIDTH_FRACTION),
+        )
+    }
+}
+
+@Composable
+private fun NumpadBlock(
+    selectedKeycode: Int,
+    accentColor: Color,
+    onSelectKey: (keycode: Int, label: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(VKP_KEY_SPACING),
+    ) {
+        Column(
+            modifier = Modifier.weight(VKP_NUMPAD_DIGIT_COLUMNS),
+            verticalArrangement = Arrangement.spacedBy(VKP_ROW_SPACING),
+        ) {
+            VKP_NUMPAD_DIGIT_ROWS.forEach { row ->
+                KeyboardRow(
+                    keys = row,
+                    selectedKeycode = selectedKeycode,
+                    accentColor = accentColor,
+                    onSelectKey = onSelectKey,
+                )
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(VKP_ROW_SPACING),
+        ) {
+            PickerKey(
+                key = VKP_NUMPAD_MINUS,
+                selectedKeycode = selectedKeycode,
+                accentColor = accentColor,
+                onSelectKey = onSelectKey,
+                modifier = Modifier.fillMaxWidth().height(VKP_KEY_HEIGHT),
+            )
+            PickerKey(
+                key = VKP_NUMPAD_PLUS,
+                selectedKeycode = selectedKeycode,
+                accentColor = accentColor,
+                onSelectKey = onSelectKey,
+                modifier = Modifier.fillMaxWidth().height(VKP_TALL_KEY_HEIGHT),
+            )
+            PickerKey(
+                key = VKP_NUMPAD_ENTER,
+                selectedKeycode = selectedKeycode,
+                accentColor = accentColor,
+                onSelectKey = onSelectKey,
+                modifier = Modifier.fillMaxWidth().height(VKP_TALL_KEY_HEIGHT),
+            )
+        }
     }
 }
 
@@ -210,47 +320,65 @@ private fun KeyboardRow(
     modifier: Modifier = Modifier,
     isFirstRow: Boolean = false,
 ) {
-    val colors = LocalAppColors.current
-
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(VKP_KEY_SPACING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         keys.forEachIndexed { index, key ->
-            val isSelected = key.code == selectedKeycode
-            val isFirst = isFirstRow && index == 0
-
-            Box(
-                modifier =
-                    Modifier
-                        .weight(key.weight)
-                        .height(VKP_KEY_HEIGHT)
-                        .clip(VKP_KEY_SHAPE)
-                        .background(
-                            if (isSelected) accentColor.copy(alpha = VKP_SELECTED_ALPHA) else colors.surface,
-                        ).border(
-                            width = if (isSelected) VKP_SELECTED_BORDER_WIDTH else VKP_BORDER_WIDTH,
-                            color = if (isSelected) accentColor else colors.subduedBorder,
-                            shape = VKP_KEY_SHAPE,
-                        ).then(if (isFirst) Modifier.firstDeckItem() else Modifier)
-                        .primaryOverlayFocusable(
-                            onClick = { onSelectKey(key.code, key.label) },
-                            shape = VKP_KEY_SHAPE,
-                        ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = key.label,
-                    color = if (isSelected) accentColor else colors.onSurface,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = VKP_KEY_TEXT_HPADDING),
-                )
-            }
+            PickerKey(
+                key = key,
+                selectedKeycode = selectedKeycode,
+                accentColor = accentColor,
+                onSelectKey = onSelectKey,
+                modifier = Modifier.weight(key.weight).height(VKP_KEY_HEIGHT),
+                isFirst = isFirstRow && index == 0,
+            )
         }
+    }
+}
+
+@Composable
+private fun PickerKey(
+    key: KeyItem,
+    selectedKeycode: Int,
+    accentColor: Color,
+    onSelectKey: (keycode: Int, label: String) -> Unit,
+    modifier: Modifier = Modifier,
+    isFirst: Boolean = false,
+) {
+    val colors = LocalAppColors.current
+    val isSelected = key.code == selectedKeycode
+
+    Box(
+        modifier =
+            modifier
+                .clip(VKP_KEY_SHAPE)
+                .background(
+                    if (isSelected) accentColor.copy(alpha = VKP_SELECTED_ALPHA) else colors.surface,
+                ).border(
+                    width = if (isSelected) VKP_SELECTED_BORDER_WIDTH else VKP_BORDER_WIDTH,
+                    color = if (isSelected) accentColor else colors.subduedBorder,
+                    shape = VKP_KEY_SHAPE,
+                ).then(if (isFirst) Modifier.firstDeckItem() else Modifier)
+                .primaryOverlayFocusable(
+                    onClick = {
+                        AppLog.d(TAG, "PickerKey: selected keycode=${key.code} label=${key.actionLabel}")
+                        onSelectKey(key.code, key.actionLabel)
+                    },
+                    shape = VKP_KEY_SHAPE,
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = key.label,
+            color = if (isSelected) accentColor else colors.onSurface,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = VKP_KEY_TEXT_HPADDING),
+        )
     }
 }

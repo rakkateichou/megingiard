@@ -1159,6 +1159,7 @@ Open Settings to create a layout.</string>
     <string name="gamepad_slider_fine_adjustment_toast">Hold L2 for precise adjustments</string>
     <string name="macropad_picker_visual_keyboard_title">Select Keyboard Key</string>
     <string name="macropad_picker_keyboard_nav_title">Navigation &amp; Extended</string>
+    <string name="macropad_picker_keyboard_numpad_title">Numpad</string>
     <string name="macropad_picker_visual_gamepad_title">Select Gamepad Button</string>
     <string name="macropad_picker_visual_mouse_title">Select Mouse Action</string>
     <string name="macropad_picker_mirror_title">Select Mirror Action</string>

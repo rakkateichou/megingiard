@@ -73,7 +73,7 @@ Given its hardware-specific approach and advanced features, this project is exte
 
 - **Configurable Button Pad:** Create named profiles with multiple custom layouts, featuring free-placement buttons of varying size, shape, and actions.
 - **Rich Action Mapping & Visual Pickers:** Bind buttons to keyboard keystrokes, gamepad buttons, mouse buttons, scroll wheels, trackpoints (relative mouse movement or virtual touch), layout/mirror actions, or direct app launchers. Features intuitive visual sub-page pickers:
-  - **Visual Keyboard Picker:** Interactive full virtual keyboard layout to pick keys and modifiers.
+  - **Visual Keyboard Picker:** Interactive full virtual keyboard layout, including the numpad, to pick keys and modifiers.
   - **Visual Gamepad Picker:** Interactive controller layout matching physical handheld controllers to select buttons, shoulder triggers, sticks, and combo inputs.
   - **Visual Mouse & Action Pickers:** Reusable grid cards for mouse clicks, scroll wheels, overlays, and mirror tools.
 - **Smart Alignment Guides & Snapping:** Dragging buttons magnetically snaps to rectangular or radial grids, or dynamically snaps to aligned X/Y centers of sibling buttons with PowerPoint-style dashed guidelines.

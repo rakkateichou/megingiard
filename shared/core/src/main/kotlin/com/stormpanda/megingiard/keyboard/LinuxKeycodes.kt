@@ -105,6 +105,25 @@ object LinuxKeycodes {
     const val KEY_PAGEUP = 104
     const val KEY_PAGEDOWN = 109
 
+    // Numeric keypad (separate keycodes from the number row; games often bind these on their own)
+    const val KEY_NUMLOCK = 69
+    const val KEY_KPSLASH = 98
+    const val KEY_KPASTERISK = 55
+    const val KEY_KPMINUS = 74
+    const val KEY_KPPLUS = 78
+    const val KEY_KPENTER = 96
+    const val KEY_KPDOT = 83
+    const val KEY_KP0 = 82
+    const val KEY_KP1 = 79
+    const val KEY_KP2 = 80
+    const val KEY_KP3 = 81
+    const val KEY_KP4 = 75
+    const val KEY_KP5 = 76
+    const val KEY_KP6 = 77
+    const val KEY_KP7 = 71
+    const val KEY_KP8 = 72
+    const val KEY_KP9 = 73
+
     // Extra
     const val KEY_SYSRQ = 99 // Print Screen
     const val KEY_102ND = 86 // Key between Shift and Z on ISO keyboards (< >)
