@@ -25,6 +25,7 @@ class MirrorRuntimePolicyTest {
         privdMirrorConnecting: Boolean = false,
         tutorialsActive: Boolean = false,
         touchpadWantsMirror: Boolean = false,
+        anchorToolWantsMirror: Boolean = false,
     ) = MirrorRuntimePolicyState(
         promptInFlight = promptInFlight,
         isOnValidScreen = isOnValidScreen,
@@ -35,7 +36,48 @@ class MirrorRuntimePolicyTest {
         privdMirrorConnecting = privdMirrorConnecting,
         tutorialsActive = tutorialsActive,
         touchpadWantsMirror = touchpadWantsMirror,
+        anchorToolWantsMirror = anchorToolWantsMirror,
     )
+
+    @Test
+    fun `starts for an anchor tool when no layout mirrors and auto switching is off`() {
+        // Anchor positioning, calibration and testing read frames from the mirror stream;
+        // without capture they sample nothing.
+        assertEquals(
+            MirrorRuntimeAction.START,
+            decideMirrorRuntimeAction(policyState(layoutWantsMirror = false, anchorToolWantsMirror = true)),
+        )
+    }
+
+    @Test
+    fun `keeps capture running while an anchor tool samples frames`() {
+        assertEquals(
+            MirrorRuntimeAction.NONE,
+            decideMirrorRuntimeAction(
+                policyState(isCapturing = true, layoutWantsMirror = false, anchorToolWantsMirror = true),
+            ),
+        )
+    }
+
+    @Test
+    fun `stops capture started for an anchor tool once the tool closes`() {
+        assertEquals(
+            MirrorRuntimeAction.STOP,
+            decideMirrorRuntimeAction(
+                policyState(isCapturing = true, layoutWantsMirror = false, anchorToolWantsMirror = false),
+            ),
+        )
+    }
+
+    @Test
+    fun `anchor tool waits for a pending capture consent prompt`() {
+        assertEquals(
+            MirrorRuntimeAction.NONE,
+            decideMirrorRuntimeAction(
+                policyState(promptInFlight = true, layoutWantsMirror = false, anchorToolWantsMirror = true),
+            ),
+        )
+    }
 
     private fun checkConnecting(
         privdState: PrivdState,

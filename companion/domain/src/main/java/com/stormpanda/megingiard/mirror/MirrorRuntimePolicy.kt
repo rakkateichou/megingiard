@@ -46,6 +46,12 @@ data class MirrorRuntimePolicyState(
     val tutorialsActive: Boolean = false,
     /** True if the fullscreen touchpad overlay is in Absolute Touch mode with touchpad mirroring enabled. */
     val touchpadWantsMirror: Boolean = false,
+    /**
+     * True while an anchor tool samples the mirror stream: the anchor positioning sheet, a visual
+     * calibration session, or a live anchor test. Those tools read frames from the embedded mirror,
+     * so capture has to run for them even when no layout mirrors and auto switching is off.
+     */
+    val anchorToolWantsMirror: Boolean = false,
 )
 
 enum class MirrorRuntimeAction {
@@ -58,14 +64,18 @@ enum class MirrorRuntimeAction {
  * Reconciles runtime capture state with the active layout's persisted mirror state.
  *
  * `PadLayout.mirrorAutoStart` is the single source of truth for individual layouts, supplemented
- * by touchpad mirroring and profile-level autonomous layout switching requirements.
- * A running capture stops whenever neither the active layout, touchpad mirroring, nor autonomous
- * layout switching wants capture.
+ * by touchpad mirroring, profile-level autonomous layout switching requirements, and open anchor tools.
+ * A running capture stops whenever neither the active layout, touchpad mirroring, autonomous
+ * layout switching, nor an anchor tool wants capture.
  */
 fun decideMirrorRuntimeAction(state: MirrorRuntimePolicyState): MirrorRuntimeAction {
     if (!state.isOnValidScreen || state.layoutId == null) return MirrorRuntimeAction.NONE
 
-    val captureWanted = state.layoutWantsMirror || state.autoSwitchWantsMirror || state.touchpadWantsMirror
+    val captureWanted =
+        state.layoutWantsMirror ||
+            state.autoSwitchWantsMirror ||
+            state.touchpadWantsMirror ||
+            state.anchorToolWantsMirror
 
     return when {
         state.isCapturing && !captureWanted -> MirrorRuntimeAction.STOP

@@ -87,11 +87,13 @@ import com.stormpanda.megingiard.macropad.PadLayout
 import com.stormpanda.megingiard.macropad.PadProfile
 import com.stormpanda.megingiard.mirror.ACTION_START_PRIVD
 import com.stormpanda.megingiard.mirror.ACTION_STOP
+import com.stormpanda.megingiard.mirror.AnchorTestCoordinator
 import com.stormpanda.megingiard.mirror.MirrorRuntimeAction
 import com.stormpanda.megingiard.mirror.MirrorRuntimePolicyState
 import com.stormpanda.megingiard.mirror.ScreenCaptureManager
 import com.stormpanda.megingiard.mirror.ScreenCaptureService
 import com.stormpanda.megingiard.mirror.ScreenshotTarget
+import com.stormpanda.megingiard.mirror.VisualAutoTuneCoordinator
 import com.stormpanda.megingiard.mirror.decideMirrorRuntimeAction
 import com.stormpanda.megingiard.mirror.isPrivdMirrorConnecting
 import com.stormpanda.megingiard.onboarding.OnboardingWizardManager
@@ -108,6 +110,7 @@ import com.stormpanda.megingiard.settings.TouchpadSettings
 import com.stormpanda.megingiard.ui.DialogToastManager
 import com.stormpanda.megingiard.ui.LocalAppColors
 import com.stormpanda.megingiard.ui.LocalFullscreenKeyboardRequester
+import com.stormpanda.megingiard.ui.PrimaryModalType
 import com.stormpanda.megingiard.ui.PrimaryOverlayManager
 import com.stormpanda.megingiard.ui.ScreenshotPreviewOverlay
 import com.stormpanda.megingiard.ui.colorSchemeFor
@@ -626,6 +629,16 @@ class MainActivity : ComponentActivity() {
                             dismissed = dismissed,
                         )
                     }
+                // Anchor positioning, calibration and testing sample frames from the mirror stream,
+                // so capture runs while any of them is open even if nothing else wants it.
+                val anchorToolActiveFlow =
+                    combine(
+                        AppStateManager.activePrimaryModal,
+                        VisualAutoTuneCoordinator.uiState,
+                        AnchorTestCoordinator.uiState,
+                    ) { modal, autoTune, anchorTest ->
+                        modal?.type == PrimaryModalType.ANCHOR_SELECTOR || autoTune.isCalibrating || anchorTest.isTesting
+                    }.distinctUntilChanged()
                 val policyLayoutFlow =
                     MacroPadState.activeLayout.distinctUntilChanged { old, new ->
                         old?.id == new?.id && old?.mirrorAutoStart == new?.mirrorAutoStart
@@ -677,6 +690,8 @@ class MainActivity : ComponentActivity() {
                     )
                 }.combine(privdMirrorConnectingFlow) { policy, connecting ->
                     policy.copy(privdMirrorConnecting = connecting)
+                }.combine(anchorToolActiveFlow) { policy, anchorToolActive ->
+                    policy.copy(anchorToolWantsMirror = anchorToolActive)
                 }.distinctUntilChanged()
                     .collect { policy ->
                         val action = decideMirrorRuntimeAction(policy)

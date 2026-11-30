@@ -223,11 +223,13 @@ The auto-start logic in `MainActivity` derives an "effective auto-start" signal 
 
 **Runtime reconciliation.** `MainActivity` combines the prompt, capture, active-layout, profile, companion-view-mode, and privd-connection `StateFlow`s into a `MirrorRuntimePolicyState`. Individual layout mirror preference is governed by `PadLayout.mirrorAutoStart`, supplemented by input overlays and profile-level autonomous layout switching requirements (`autoSwitchWantsMirror`). When autonomous mode (`CompanionViewMode.AUTO`) and profile-level auto layout switching (`PadProfile.autoLayoutSwitching`) are active and the profile contains at least one layout with an enabled visual anchor, `autoSwitchWantsMirror` remains `true`. This prevents un-anchored or newly created layouts from stopping the capture stream, ensuring `AnchorPresenceManager` continuously evaluates candidate layout anchors.
 
-If neither the active layout, active overlay, nor autonomous layout switching wants capture while a session is running, `MainActivity` stops only the runtime service and does not mutate any layout's remembered state. If capture is wanted while no session is running, `MainActivity` starts the mirror flow.
+While an anchor tool samples frames (the `ANCHOR_SELECTOR` primary modal, `VisualAutoTuneCoordinator.uiState.isCalibrating`, or `AnchorTestCoordinator.uiState.isTesting`), `anchorToolWantsMirror` is `true`, so positioning, calibration and testing get frames even on a layout that does not mirror.
+
+If neither the active layout, active overlay, autonomous layout switching, nor an anchor tool wants capture while a session is running, `MainActivity` stops only the runtime service and does not mutate any layout's remembered state. If capture is wanted while no session is running, `MainActivity` starts the mirror flow.
 
 ```
 isOnValidScreen && !promptInFlight && !isCapturing &&
-  (activeLayout.mirrorAutoStart || autoSwitchWantsMirror || overlayActive) &&
+  (activeLayout.mirrorAutoStart || autoSwitchWantsMirror || overlayActive || anchorToolWantsMirror) &&
   !privdMirrorConnecting && !tutorialsActive
 ```
 
