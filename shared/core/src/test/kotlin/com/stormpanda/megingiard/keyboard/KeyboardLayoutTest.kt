@@ -19,22 +19,13 @@ import org.junit.Test
  * - All non-trackpoint keys have linuxKeycode in 0..255.
  */
 class KeyboardLayoutTest {
-    private val defaultLayouts =
-        mapOf(
-            "QWERTZ" to qwertzLayout(),
-            "QWERTY" to qwertyLayout(),
-            "AZERTY" to azertyLayout(),
-        )
+    private val defaultLayouts = KbLayout.entries.associate { it.name to keyboardLayoutFor(it) }
 
     private val layouts =
-        mapOf(
-            "QWERTZ" to qwertzLayout(),
-            "QWERTY" to qwertyLayout(),
-            "AZERTY" to azertyLayout(),
-            "QWERTZ_FULL" to qwertzLayout(KeyboardMode.FULL),
-            "QWERTY_FULL" to qwertyLayout(KeyboardMode.FULL),
-            "AZERTY_FULL" to azertyLayout(KeyboardMode.FULL),
-        )
+        KbLayout.entries
+            .flatMap { layout ->
+                KeyboardMode.entries.map { mode -> "${layout.name}_$mode" to keyboardLayoutFor(layout, mode) }
+            }.toMap()
 
     @Test
     fun `every default layout has four rows`() {
@@ -45,12 +36,7 @@ class KeyboardLayoutTest {
 
     @Test
     fun `every full layout has six rows and correct row weights`() {
-        val fullLayouts =
-            mapOf(
-                "QWERTZ" to qwertzLayout(KeyboardMode.FULL),
-                "QWERTY" to qwertyLayout(KeyboardMode.FULL),
-                "AZERTY" to azertyLayout(KeyboardMode.FULL),
-            )
+        val fullLayouts = KbLayout.entries.associate { it.name to keyboardLayoutFor(it, KeyboardMode.FULL) }
         for ((name, layout) in fullLayouts) {
             assertEquals("$name full row count", 6, layout.size)
             for (rowIndex in layout.indices) {
@@ -116,7 +102,9 @@ class KeyboardLayoutTest {
 
     @Test
     fun `every layout contains at least one MODIFIER key`() {
-        for ((name, layout) in layouts) {
+        // The symbols and numeric pages have no Shift; the letters and full pages must.
+        val pagesWithShift = listOf(KeyboardMode.LETTERS, KeyboardMode.FULL)
+        for ((name, layout) in layouts.filterKeys { name -> pagesWithShift.any { name.endsWith("_$it") } }) {
             val modifiers = layout.flatten().filter { it.type == KeyType.MODIFIER }
             assertTrue("$name has no MODIFIER keys", modifiers.isNotEmpty())
         }
@@ -187,22 +175,95 @@ class KeyboardLayoutTest {
     }
 
     @Test
-    fun `all ergonomic popup options resolve via LinuxKeycodes charToKeyMapping`() {
+    fun `all ergonomic popup options resolve via the layout's charToKeyMapping`() {
         val ergoModes = listOf(KeyboardMode.LETTERS, KeyboardMode.SYMBOLS_1, KeyboardMode.NUMERIC)
-        for (mode in ergoModes) {
-            val modeGrids = listOf(qwertzLayout(mode), qwertyLayout(mode), azertyLayout(mode))
-            for (grid in modeGrids) {
-                for (row in grid) {
-                    for (key in row) {
-                        for (opt in getPopupOptions(key)) {
+        for (layout in KbLayout.entries) {
+            for (mode in ergoModes) {
+                for (key in keyboardLayoutFor(layout, mode).flatten()) {
+                    for (shiftOrCaps in listOf(false, true)) {
+                        for (opt in getPopupOptions(key, shiftOrCaps)) {
                             if (key.shiftLabel == opt) continue
-                            val mapping = opt.singleOrNull()?.let(LinuxKeycodes::charToKeyMapping)
-                            assertNotNull("Expected mapping for popup option '$opt' on key '${key.id}'", mapping)
+                            val mapping = opt.singleOrNull()?.let(layout::charToKeyMapping)
+                            assertNotNull("$layout $mode: no key for popup option '$opt' on key '${key.id}'", mapping)
                         }
                     }
                 }
             }
         }
+    }
+
+    @Test
+    fun `layouts keep their persisted names and show the Cyrillic name for JCUKEN`() {
+        assertEquals(listOf("QWERTZ", "QWERTY", "AZERTY", "JCUKEN"), KbLayout.entries.map { it.name })
+        assertEquals("ЙЦУКЕН", KbLayout.JCUKEN.displayName)
+        assertEquals("QWERTY", KbLayout.QWERTY.displayName)
+    }
+
+    @Test
+    fun `JCUKEN offers every Russian letter in ergonomic and full mode`() {
+        val alphabet = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
+        val full = keyboardLayoutFor(KbLayout.JCUKEN, KeyboardMode.FULL).flatten().map { it.label }
+        val ergo = keyboardLayoutFor(KbLayout.JCUKEN).flatten()
+        val ergoLetters = ergo.map { it.label } + ergo.flatMap { getPopupOptions(it) }
+        for (letter in alphabet.map { it.toString() }) {
+            assertEquals("full layout has '$letter' once", 1, full.count { it == letter })
+            assertTrue("ergonomic layout offers '$letter'", letter in ergoLetters)
+        }
+    }
+
+    @Test
+    fun `every JCUKEN key types its label on the Russian layout`() {
+        for (mode in KeyboardMode.entries) {
+            for (key in keyboardLayoutFor(KbLayout.JCUKEN, mode).flatten()) {
+                if (key.type != KeyType.NORMAL || key.linuxKeycode == 0 || !key.isCharacterKey) continue
+                if (key.linuxKeycode == LinuxKeycodes.KEY_SPACE) continue // "␣" / blank labels
+                val char = key.label.singleOrNull() ?: continue
+                val expected = LinuxKeycodes.russianCharToKeyMapping(char)
+                assertNotNull("$mode '${key.id}': '$char' is not on the Russian layout", expected)
+                assertEquals("$mode '${key.id}' keycode", expected!!.keycode, key.linuxKeycode)
+                assertEquals(
+                    "$mode '${key.id}' needs Shift",
+                    expected.shift,
+                    LinuxKeycodes.KEY_LEFTSHIFT in key.autoModifiers,
+                )
+                val shiftLabel = key.shiftLabel ?: continue
+                val shifted = LinuxKeycodes.russianCharToKeyMapping(shiftLabel.single())
+                assertNotNull("$mode '${key.id}': Shift label '$shiftLabel' is not on the Russian layout", shifted)
+                assertEquals("$mode '${key.id}' Shift label keycode", key.linuxKeycode, shifted!!.keycode)
+                assertTrue("$mode '${key.id}' Shift label needs Shift", shifted.shift)
+            }
+        }
+    }
+
+    @Test
+    fun `russianCharToKeyMapping follows the Russian layout and rejects characters it cannot type`() {
+        val ru = LinuxKeycodes::russianCharToKeyMapping
+        assertEquals(LinuxKeycodes.KeyMapping(LinuxKeycodes.KEY_Q, "Й", shift = false), ru('й'))
+        assertEquals(LinuxKeycodes.KeyMapping(LinuxKeycodes.KEY_Q, "Й", shift = true), ru('Й'))
+        assertEquals(LinuxKeycodes.KeyMapping(LinuxKeycodes.KEY_GRAVE, "Ё", shift = true), ru('Ё'))
+        assertEquals(LinuxKeycodes.KEY_RIGHTBRACE, ru('ъ')?.keycode)
+        assertEquals(LinuxKeycodes.KEY_APOSTROPHE, ru('э')?.keycode)
+        assertEquals(LinuxKeycodes.KeyMapping(LinuxKeycodes.KEY_SLASH, ".", shift = false), ru('.'))
+        assertEquals(LinuxKeycodes.KeyMapping(LinuxKeycodes.KEY_SLASH, ",", shift = true), ru(','))
+        assertEquals(LinuxKeycodes.KeyMapping(LinuxKeycodes.KEY_3, "№", shift = true), ru('№'))
+        assertEquals(LinuxKeycodes.KeyMapping(LinuxKeycodes.KEY_2, "\"", shift = true), ru('"'))
+        assertEquals(LinuxKeycodes.KeyMapping(LinuxKeycodes.KEY_BACKSLASH, "/", shift = true), ru('/'))
+        assertEquals(LinuxKeycodes.charToKeyMapping('7'), ru('7'))
+        assertEquals(LinuxKeycodes.charToKeyMapping('\\'), ru('\\'))
+        for (char in "qQ@#$^&[]{}<>'`~|") {
+            assertNull("'$char' is not on the Russian layout", ru(char))
+        }
+        assertNull(KbLayout.JCUKEN.charToKeyMapping('@'))
+        assertEquals(LinuxKeycodes.charToKeyMapping('@'), KbLayout.QWERTY.charToKeyMapping('@'))
+    }
+
+    @Test
+    fun `popup options follow Shift for letters only`() {
+        val key = KeyDef("е", "е", LinuxKeycodes.KEY_T, popupOptions = listOf("ё", "5"))
+        assertEquals(listOf("ё", "5"), getPopupOptions(key, isShiftOrCapsActive = false))
+        assertEquals(listOf("Ё", "5"), getPopupOptions(key, isShiftOrCapsActive = true))
+        val digit = KeyDef("q", "q", LinuxKeycodes.KEY_Q, superscript = "1")
+        assertEquals(listOf("1"), getPopupOptions(digit, isShiftOrCapsActive = true))
     }
 
     @Test

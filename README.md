@@ -91,7 +91,7 @@ Given its hardware-specific approach and advanced features, this project is exte
   - **Compact Full Keyboard:** 6-row physical keyboard layout with dedicated F1–F12, Esc, Tab, Meta, arrow keys, and stacked shifted/unshifted symbols with slide-to-correct.
   - **Ergonomic Split Keyboard:** Gboard-inspired layout with top toolbar, sticky modifier buttons, superscript long-press numbers, and customizable trackpoint.
 - **Auto-Open on Top-Screen Text Focus:** Accessibility-driven auto-open: tapping or focusing any editable text field in an application or game on the primary screen automatically summons the virtual keyboard on the secondary screen, and dismisses it when unfocused.
-- **Regional Variants:** Full support for **QWERTZ**, **QWERTY**, and **AZERTY** regional key configurations.
+- **Regional Variants:** Full support for **QWERTZ**, **QWERTY**, and **AZERTY** regional key configurations, plus Russian **ЙЦУКЕН** (needs the Russian layout active on the receiving side, like a physical Russian keyboard).
 - **Quick Macro Trigger Toolbar:** Dedicated macro icon in the top toolbar opens a scrollable row of keyboard macros for 1-tap execution directly from the keyboard without switching screens.
 - **Smart Modifiers:** Tap modifier keys (Shift, Ctrl, Alt, Meta) to make them sticky (one-shot), or long-press to hold.
 - **Spacebar Cursor Navigation:** Slide your finger horizontally across the spacebar to smoothly scrub the text cursor left or right.

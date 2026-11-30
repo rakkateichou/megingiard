@@ -273,6 +273,34 @@ class KeyboardGestureProcessorTest {
         }
 
     @Test
+    fun `long press with sticky Shift offers upper-case letter options and consumes the sticky Shift`() =
+        runTest(testDispatcher) {
+            KeyboardState.reset()
+            var injectedChar: String? = null
+            val processor = createProcessor(onInjectPopupSelection = { _, char -> injectedChar = char })
+
+            val shiftKey = KeyDef("lshift", "Shift", LinuxKeycodes.KEY_LEFTSHIFT, type = KeyType.MODIFIER)
+            val yeKey = KeyDef("е", "е", LinuxKeycodes.KEY_T, popupOptions = listOf("ё", "5"))
+            val testGrid = listOf(listOf(shiftKey, yeKey))
+            processor.updateBounds("lshift", 0f, 0f, 50f, 50f)
+            processor.updateBounds("е", 50f, 0f, 100f, 50f)
+
+            processor.onPress(1L, 25f, 25f, testGrid, isFullLayout = false)
+            processor.onRelease(1L)
+            assertEquals(ModifierState.STICKY, KeyboardState.stateFor("lshift").value)
+
+            processor.onPress(2L, 75f, 25f, testGrid, isFullLayout = false)
+            testScheduler.advanceTimeBy(500L)
+            testScheduler.runCurrent()
+            assertEquals(listOf("Ё", "5"), processor.activePopupState.value?.options)
+
+            processor.onRelease(2L)
+            assertEquals("Ё", injectedChar)
+            assertEquals(ModifierState.INACTIVE, KeyboardState.stateFor("lshift").value)
+            KeyboardState.reset()
+        }
+
+    @Test
     fun `short press on character key and release does not inject secondary popup option`() =
         runTest(testDispatcher) {
             var injectedChar: String? = null

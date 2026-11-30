@@ -188,6 +188,77 @@ object LinuxKeycodes {
         }
     }
 
+    /**
+     * Resolves a character to the key (and Shift state) that types it on the standard Russian ЙЦУКЕН layout
+     * (Windows "Russian", Android `keyboard_layout_russian.kcm` base/shift levels). The host — Android's
+     * physical keyboard layout for the Megingiard device, or the game/OS on the top screen — must have that
+     * layout active; uinput only carries key positions.
+     *
+     * Characters that the Russian layout cannot type without switching layouts (Latin letters, the backquote and
+     * `@ # $ ^ & [ ] { } < > ' ~ |`) return null.
+     */
+    fun russianCharToKeyMapping(char: Char): KeyMapping? {
+        val lower = char.lowercaseChar()
+        val letterCode = RUSSIAN_LETTER_KEYCODES[lower]
+        if (letterCode != null) {
+            return KeyMapping(letterCode, char.uppercase(), shift = char != lower)
+        }
+        return when (char) {
+            '"' -> KeyMapping(KEY_2, "\"", shift = true)
+            '№' -> KeyMapping(KEY_3, "№", shift = true)
+            ';' -> KeyMapping(KEY_4, ";", shift = true)
+            ':' -> KeyMapping(KEY_6, ":", shift = true)
+            '?' -> KeyMapping(KEY_7, "?", shift = true)
+            '/' -> KeyMapping(KEY_BACKSLASH, "/", shift = true)
+            '.' -> KeyMapping(KEY_SLASH, ".", shift = false)
+            ',' -> KeyMapping(KEY_SLASH, ",", shift = true)
+            in RUSSIAN_SHARED_CHARS -> charToKeyMapping(char)
+            else -> null
+        }
+    }
+
+    /** Lowercase Cyrillic letters by the key that types them on the Russian layout. */
+    private val RUSSIAN_LETTER_KEYCODES: Map<Char, Int> =
+        mapOf(
+            'ё' to KEY_GRAVE,
+            'й' to KEY_Q,
+            'ц' to KEY_W,
+            'у' to KEY_E,
+            'к' to KEY_R,
+            'е' to KEY_T,
+            'н' to KEY_Y,
+            'г' to KEY_U,
+            'ш' to KEY_I,
+            'щ' to KEY_O,
+            'з' to KEY_P,
+            'х' to KEY_LEFTBRACE,
+            'ъ' to KEY_RIGHTBRACE,
+            'ф' to KEY_A,
+            'ы' to KEY_S,
+            'в' to KEY_D,
+            'а' to KEY_F,
+            'п' to KEY_G,
+            'р' to KEY_H,
+            'о' to KEY_J,
+            'л' to KEY_K,
+            'д' to KEY_L,
+            'ж' to KEY_SEMICOLON,
+            'э' to KEY_APOSTROPHE,
+            'я' to KEY_Z,
+            'ч' to KEY_X,
+            'с' to KEY_C,
+            'м' to KEY_V,
+            'и' to KEY_B,
+            'т' to KEY_N,
+            'ь' to KEY_M,
+            'б' to KEY_COMMA,
+            'ю' to KEY_DOT,
+        )
+
+    /** Characters the Russian layout types on the same key and Shift state as the US layout. */
+    private val RUSSIAN_SHARED_CHARS: Set<Char> =
+        ("0123456789" + " \n\t" + "-_=+!%*()\\").toSet()
+
     private fun letterToKeycode(char: Char): Int? =
         when (char) {
             'a' -> KEY_A

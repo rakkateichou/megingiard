@@ -172,7 +172,7 @@ class KeyboardGestureProcessor(
                 val job =
                     scope.launch {
                         delay(KB_LONG_PRESS_DELAY_MS)
-                        val options = getPopupOptions(hoveredKeyDef)
+                        val options = getPopupOptions(hoveredKeyDef, isShiftActive() || isCapsActive())
                         if (bounds != null && options.isNotEmpty()) {
                             onHapticFeedback()
                             _activePopupState.value =
@@ -413,6 +413,7 @@ class KeyboardGestureProcessor(
                     val charToInject = popup.options.getOrNull(index)
                     if (charToInject != null) {
                         onInjectPopupSelection(popup.keyDef, charToInject)
+                        KeyboardState.releaseStickyModifiers()
                     }
                     onKeyUp(pointerId, isFullLayout, skipInjection = true)
                 } else {

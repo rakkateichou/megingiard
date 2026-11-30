@@ -73,7 +73,7 @@ fun KeyboardSettingsCards(
     GamepadChoiceCard(
         title = stringResource(R.string.settings_kb_layout),
         description = stringResource(R.string.help_keyboard_settings_layout_desc),
-        selectedText = kbLayout.name,
+        selectedText = kbLayout.displayName,
         icon = Icons.Rounded.Keyboard,
         onPrevious = { onKbLayoutChange(KbLayout.entries.cycle(kbLayout, BumperDirection.PREV)) },
         onNext = { onKbLayoutChange(KbLayout.entries.cycle(kbLayout, BumperDirection.NEXT)) },

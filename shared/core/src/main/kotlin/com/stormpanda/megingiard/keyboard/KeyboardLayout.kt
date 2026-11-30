@@ -144,8 +144,41 @@ enum class KeyType { NORMAL, MODIFIER }
 
 enum class KeyboardMode { LETTERS, SYMBOLS_1, NUMERIC, FULL }
 
+/**
+ * Regional key arrangement of the virtual keyboard.
+ *
+ * The Latin layouts send the keys that type each character on a US-mapped host. [JCUKEN] is different: like a
+ * physical Russian keyboard it sends key positions, and the host must have the Russian layout active to turn them
+ * into Cyrillic (Android's physical keyboard layout for the Megingiard device, or the game's own layout switch).
+ */
 @Serializable
-enum class KbLayout { QWERTZ, QWERTY, AZERTY }
+enum class KbLayout(
+    val displayName: String,
+) {
+    QWERTZ("QWERTZ"),
+    QWERTY("QWERTY"),
+    AZERTY("AZERTY"),
+    JCUKEN("ЙЦУКЕН"),
+}
+
+/** Resolves [char] to the key that types it on the host layout this keyboard layout targets. */
+fun KbLayout.charToKeyMapping(char: Char): LinuxKeycodes.KeyMapping? =
+    when (this) {
+        KbLayout.JCUKEN -> LinuxKeycodes.russianCharToKeyMapping(char)
+        KbLayout.QWERTZ, KbLayout.QWERTY, KbLayout.AZERTY -> LinuxKeycodes.charToKeyMapping(char)
+    }
+
+/** Builds the key grid of [layout] in [mode]. */
+fun keyboardLayoutFor(
+    layout: KbLayout,
+    mode: KeyboardMode = KeyboardMode.LETTERS,
+): List<List<KeyDef>> =
+    when (layout) {
+        KbLayout.QWERTZ -> qwertzLayout(mode)
+        KbLayout.QWERTY -> qwertyLayout(mode)
+        KbLayout.AZERTY -> azertyLayout(mode)
+        KbLayout.JCUKEN -> jcukenLayout(mode)
+    }
 
 data class KeyboardLayoutState(
     val mode: KeyboardMode,
@@ -161,6 +194,19 @@ fun getPopupOptions(keyDef: KeyDef): List<String> {
     }
     val superscript = keyDef.superscript ?: return emptyList()
     return listOf(superscript)
+}
+
+/**
+ * [getPopupOptions] as offered while Shift or Caps is active: single-letter options (such as ё on е) are
+ * upper-cased like the key's own label; digits and symbols are unchanged.
+ */
+fun getPopupOptions(
+    keyDef: KeyDef,
+    isShiftOrCapsActive: Boolean,
+): List<String> {
+    val options = getPopupOptions(keyDef)
+    if (!isShiftOrCapsActive) return options
+    return options.map { if (it.length == 1 && it[0].isLetter()) it.uppercase() else it }
 }
 
 fun getSuperscriptDisplayLabel(keyDef: KeyDef): String? = keyDef.resolvedSuperscriptLabel
@@ -201,6 +247,24 @@ fun azertyLayout(mode: KeyboardMode = KeyboardMode.LETTERS): List<List<KeyDef>> 
         lettersRows = { listOf(azertyLettersRow1(), homeRowAzerty(), bottomRowAzerty(), bottomBarRow()) },
         fullLayout = ::fullLayoutAzerty,
     )
+
+/**
+ * Russian ЙЦУКЕН layout. Every key, including punctuation on the symbol and numeric pages, sends the key that
+ * types its label on the standard Russian layout, so only characters that layout can type are offered.
+ */
+fun jcukenLayout(mode: KeyboardMode = KeyboardMode.LETTERS): List<List<KeyDef>> =
+    when (mode) {
+        KeyboardMode.LETTERS -> listOf(jcukenLettersRow1(), jcukenHomeRow(), jcukenBottomRow(), jcukenBottomBarRow())
+        KeyboardMode.SYMBOLS_1 -> jcukenSymbolsLayout()
+        KeyboardMode.NUMERIC ->
+            numericLayout(
+                abcLabel = JCUKEN_ABC_LABEL,
+                slashKey = jcukenSlashKey(),
+                commaKey = jcukenCommaKey(),
+                dotKey = jcukenDotKey(),
+            )
+        KeyboardMode.FULL -> fullLayoutJcuken()
+    }
 
 // ---------------------------------------------------------------------------
 // Ergo layout visual rows
@@ -357,7 +421,12 @@ private fun symbols1Layout(): List<List<KeyDef>> =
         ),
     )
 
-private fun numericLayout(): List<List<KeyDef>> =
+private fun numericLayout(
+    abcLabel: String = "ABC",
+    slashKey: KeyDef = KeyDef("slash", "/", KEY_SLASH),
+    commaKey: KeyDef = KeyDef("comma", ",", KEY_COMMA, widthWeight = 1.0f),
+    dotKey: KeyDef = KeyDef("dot", ".", KEY_DOT, widthWeight = 1.0f),
+): List<List<KeyDef>> =
     listOf(
         // operator column keys + row 1 keys
         listOf(
@@ -385,15 +454,184 @@ private fun numericLayout(): List<List<KeyDef>> =
         ),
         // operators column slash + row 4 bottom row keys
         listOf(
-            KeyDef("slash", "/", KEY_SLASH),
-            KeyDef("mode_switch_abc", "ABC", 0, widthWeight = 1.3f),
-            KeyDef("comma", ",", KEY_COMMA, widthWeight = 1.0f),
+            slashKey,
+            KeyDef("mode_switch_abc", abcLabel, 0, widthWeight = 1.3f),
+            commaKey,
             KeyDef("mode_switch", "!?#", 0, widthWeight = 1.0f),
             KeyDef("num_0", "0", KEY_0, widthWeight = 2.0f),
             KeyDef("equal", "=", KEY_EQUAL, widthWeight = 1.0f),
-            KeyDef("dot", ".", KEY_DOT, widthWeight = 1.0f),
+            dotKey,
             KeyDef("enter", "Enter", KEY_ENTER, widthWeight = 1.3f),
         ),
+    )
+
+// ---------------------------------------------------------------------------
+// Russian ЙЦУКЕН rows
+// ---------------------------------------------------------------------------
+
+private const val JCUKEN_ABC_LABEL = "АБВ"
+
+// On the Russian layout '.' and ',' share the key US keyboards use for '/', and '/' is Shift + backslash.
+private fun jcukenCommaKey(): KeyDef = KeyDef("comma", ",", KEY_SLASH, autoModifiers = listOf(KEY_LEFTSHIFT))
+
+private fun jcukenDotKey(): KeyDef = KeyDef("dot", ".", KEY_SLASH)
+
+private fun jcukenSlashKey(): KeyDef = KeyDef("slash", "/", KEY_BACKSLASH, autoModifiers = listOf(KEY_LEFTSHIFT))
+
+private fun jcukenLettersRow1(): List<KeyDef> =
+    listOf(
+        KeyDef("й", "й", KEY_Q, superscript = "1"),
+        KeyDef("ц", "ц", KEY_W, superscript = "2"),
+        KeyDef("у", "у", KEY_E, superscript = "3"),
+        KeyDef("к", "к", KEY_R, superscript = "4"),
+        KeyDef("е", "е", KEY_T, popupOptions = listOf("ё", "5")),
+        KeyDef("н", "н", KEY_Y, superscript = "6"),
+        KeyDef("г", "г", KEY_U, superscript = "7"),
+        KeyDef("ш", "ш", KEY_I, superscript = "8"),
+        KeyDef("щ", "щ", KEY_O, superscript = "9"),
+        KeyDef("з", "з", KEY_P, superscript = "0"),
+        KeyDef("х", "х", KEY_LEFTBRACE, superscript = "ъ"),
+    )
+
+private fun jcukenHomeRow(): List<KeyDef> =
+    listOf(
+        KeyDef("ф", "ф", KEY_A, superscript = "№"),
+        KeyDef("ы", "ы", KEY_S, superscript = "%"),
+        KeyDef("в", "в", KEY_D, superscript = "_"),
+        KeyDef("а", "а", KEY_F, superscript = "="),
+        KeyDef("п", "п", KEY_G, superscript = "-"),
+        KeyDef("р", "р", KEY_H, superscript = "+"),
+        KeyDef("о", "о", KEY_J, superscript = "("),
+        KeyDef("л", "л", KEY_K, superscript = ")"),
+        KeyDef("д", "д", KEY_L, superscript = "/", popupOptions = listOf("/", "\\")),
+        KeyDef("ж", "ж", KEY_SEMICOLON, superscript = ";"),
+        KeyDef("э", "э", KEY_APOSTROPHE, superscript = "\""),
+    )
+
+private fun jcukenBottomRow(): List<KeyDef> =
+    listOf(
+        KeyDef("lshift", "Shift", KEY_LEFTSHIFT, widthWeight = 1.3f, type = KeyType.MODIFIER),
+        KeyDef("я", "я", KEY_Z, superscript = "*"),
+        KeyDef("ч", "ч", KEY_X, superscript = ":"),
+        KeyDef("с", "с", KEY_C, superscript = "!"),
+        KeyDef("м", "м", KEY_V, superscript = "?"),
+        KeyDef("и", "и", KEY_B),
+        KeyDef("т", "т", KEY_N),
+        KeyDef("ь", "ь", KEY_M, superscript = "ъ"),
+        KeyDef("б", "б", KEY_COMMA),
+        KeyDef("ю", "ю", KEY_DOT),
+        KeyDef("bksp", "⌫", KEY_BACKSPACE, widthWeight = 1.3f),
+    )
+
+private fun jcukenBottomBarRow(): List<KeyDef> =
+    listOf(
+        KeyDef("mode_switch", "?123", 0, widthWeight = 1.4f),
+        jcukenCommaKey(),
+        KeyDef("space", " ", KEY_SPACE, widthWeight = 5.5f),
+        jcukenDotKey(),
+        KeyDef("enter", "Enter", KEY_ENTER, widthWeight = 1.4f),
+    )
+
+private fun jcukenSymbolsLayout(): List<List<KeyDef>> =
+    listOf(
+        symbols1Layout().first(),
+        listOf(
+            KeyDef("numero", "№", KEY_3, autoModifiers = listOf(KEY_LEFTSHIFT)),
+            KeyDef("percent", "%", KEY_5, autoModifiers = listOf(KEY_LEFTSHIFT)),
+            KeyDef("underscore", "_", KEY_MINUS, autoModifiers = listOf(KEY_LEFTSHIFT)),
+            KeyDef("equal", "=", KEY_EQUAL),
+            KeyDef("hyphen", "-", KEY_MINUS),
+            KeyDef("plus", "+", KEY_EQUAL, autoModifiers = listOf(KEY_LEFTSHIFT)),
+            KeyDef("lparen", "(", KEY_9, autoModifiers = listOf(KEY_LEFTSHIFT)),
+            KeyDef("rparen", ")", KEY_0, autoModifiers = listOf(KEY_LEFTSHIFT)),
+            jcukenSlashKey(),
+        ),
+        listOf(
+            KeyDef("asterisk", "*", KEY_8, autoModifiers = listOf(KEY_LEFTSHIFT)),
+            KeyDef("quote", "\"", KEY_2, autoModifiers = listOf(KEY_LEFTSHIFT)),
+            KeyDef("colon", ":", KEY_6, autoModifiers = listOf(KEY_LEFTSHIFT)),
+            KeyDef("semicolon", ";", KEY_4, autoModifiers = listOf(KEY_LEFTSHIFT)),
+            KeyDef("excl", "!", KEY_1, autoModifiers = listOf(KEY_LEFTSHIFT)),
+            KeyDef("question", "?", KEY_7, autoModifiers = listOf(KEY_LEFTSHIFT)),
+            KeyDef("bslash", "\\", KEY_BACKSLASH),
+            KeyDef("bksp", "⌫", KEY_BACKSPACE, widthWeight = 1.3f),
+        ),
+        listOf(
+            KeyDef("mode_switch_abc", JCUKEN_ABC_LABEL, 0, widthWeight = 1.4f),
+            jcukenCommaKey(),
+            KeyDef("mode_switch_1234", "1234", 0, widthWeight = 1.0f),
+            KeyDef("space", " ", KEY_SPACE, widthWeight = 4.5f),
+            jcukenDotKey(),
+            KeyDef("enter", "Enter", KEY_ENTER, widthWeight = 1.4f),
+        ),
+    )
+
+private fun fullLayoutJcuken(): List<List<KeyDef>> =
+    listOf(
+        fullFunctionRow(),
+        listOf(
+            KeyDef("ё", "ё", KEY_GRAVE),
+            KeyDef("1", "1", KEY_1, shiftLabel = "!"),
+            KeyDef("2", "2", KEY_2, shiftLabel = "\""),
+            KeyDef("3", "3", KEY_3, shiftLabel = "№"),
+            KeyDef("4", "4", KEY_4, shiftLabel = ";"),
+            KeyDef("5", "5", KEY_5, shiftLabel = "%"),
+            KeyDef("6", "6", KEY_6, shiftLabel = ":"),
+            KeyDef("7", "7", KEY_7, shiftLabel = "?"),
+            KeyDef("8", "8", KEY_8, shiftLabel = "*"),
+            KeyDef("9", "9", KEY_9, shiftLabel = "("),
+            KeyDef("0", "0", KEY_0, shiftLabel = ")"),
+            KeyDef("minus", "-", KEY_MINUS, shiftLabel = "_"),
+            KeyDef("equal", "=", KEY_EQUAL, shiftLabel = "+"),
+            KeyDef("bksp", "⌫", KEY_BACKSPACE, widthWeight = 2.0f),
+        ),
+        listOf(
+            KeyDef("tab", "Tab", KEY_TAB, widthWeight = 1.5f),
+            KeyDef("й", "й", KEY_Q),
+            KeyDef("ц", "ц", KEY_W),
+            KeyDef("у", "у", KEY_E),
+            KeyDef("к", "к", KEY_R),
+            KeyDef("е", "е", KEY_T),
+            KeyDef("н", "н", KEY_Y),
+            KeyDef("г", "г", KEY_U),
+            KeyDef("ш", "ш", KEY_I),
+            KeyDef("щ", "щ", KEY_O),
+            KeyDef("з", "з", KEY_P),
+            KeyDef("х", "х", KEY_LEFTBRACE),
+            KeyDef("ъ", "ъ", KEY_RIGHTBRACE),
+            KeyDef("bslash", "\\", KEY_BACKSLASH, shiftLabel = "/", widthWeight = 1.5f),
+        ),
+        listOf(
+            KeyDef("caps", "Caps", KEY_CAPSLOCK, widthWeight = 1.8f, type = KeyType.MODIFIER),
+            KeyDef("ф", "ф", KEY_A),
+            KeyDef("ы", "ы", KEY_S),
+            KeyDef("в", "в", KEY_D),
+            KeyDef("а", "а", KEY_F),
+            KeyDef("п", "п", KEY_G),
+            KeyDef("р", "р", KEY_H),
+            KeyDef("о", "о", KEY_J),
+            KeyDef("л", "л", KEY_K),
+            KeyDef("д", "д", KEY_L),
+            KeyDef("ж", "ж", KEY_SEMICOLON),
+            KeyDef("э", "э", KEY_APOSTROPHE),
+            KeyDef("enter", "Enter", KEY_ENTER, widthWeight = 2.2f),
+        ),
+        listOf(
+            KeyDef("lshift", "Shift", KEY_LEFTSHIFT, widthWeight = 2.6f, type = KeyType.MODIFIER),
+            KeyDef("я", "я", KEY_Z),
+            KeyDef("ч", "ч", KEY_X),
+            KeyDef("с", "с", KEY_C),
+            KeyDef("м", "м", KEY_V),
+            KeyDef("и", "и", KEY_B),
+            KeyDef("т", "т", KEY_N),
+            KeyDef("ь", "ь", KEY_M),
+            KeyDef("б", "б", KEY_COMMA),
+            KeyDef("ю", "ю", KEY_DOT),
+            KeyDef("dot", ".", KEY_SLASH, shiftLabel = ","),
+            KeyDef("up", "▲", KEY_UP, widthWeight = 1.2f),
+            KeyDef("rshift", "Shift", KEY_RIGHTSHIFT, widthWeight = 1.2f, type = KeyType.MODIFIER),
+        ),
+        fullBottomRow(),
     )
 
 private fun fullFunctionRow(): List<KeyDef> =

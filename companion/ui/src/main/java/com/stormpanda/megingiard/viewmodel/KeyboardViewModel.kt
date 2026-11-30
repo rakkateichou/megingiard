@@ -12,6 +12,7 @@ import com.stormpanda.megingiard.keyboard.KeyboardMode
 import com.stormpanda.megingiard.keyboard.KeyboardState
 import com.stormpanda.megingiard.keyboard.LinuxKeycodes
 import com.stormpanda.megingiard.keyboard.ModifierState
+import com.stormpanda.megingiard.keyboard.charToKeyMapping
 import com.stormpanda.megingiard.settings.KeyboardSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -117,7 +118,12 @@ class KeyboardViewModel : ViewModel() {
             KeyInjector.keyUp(LinuxKeycodes.KEY_LEFTSHIFT)
             return
         }
-        val mapping = charToInject.singleOrNull()?.let(LinuxKeycodes::charToKeyMapping) ?: return
+        val layout = kbLayout.value
+        val mapping = charToInject.singleOrNull()?.let(layout::charToKeyMapping)
+        if (mapping == null) {
+            AppLog.w(TAG, "injectPopupSelection: '$charToInject' has no key on $layout")
+            return
+        }
         if (mapping.shift) KeyInjector.keyDown(LinuxKeycodes.KEY_LEFTSHIFT)
         KeyInjector.keyDown(mapping.keycode)
         KeyInjector.keyUp(mapping.keycode)

@@ -19,7 +19,11 @@ The Virtual Keyboard feature turns the secondary display into a full hardware ke
 ### FR-K1: Virtual Keyboard Layout
 
 - The secondary display MUST show a **virtual keyboard (inspired by Gboard)** anchored to the bottom.
-- The layout MUST support **QWERTZ**, **QWERTY**, and **AZERTY** regional variants, selectable via the Keyboard Settings overlay or Global Settings.
+- The layout MUST support **QWERTZ**, **QWERTY**, **AZERTY**, and Russian **ЙЦУКЕН** (`KbLayout.JCUKEN`) regional variants, selectable via the Keyboard Settings overlay or Global Settings.
+- **ЙЦУКЕН (FR-K1a):** unlike the Latin variants, which send the key that types each character on a US-mapped host, ЙЦУКЕН behaves like a physical Russian keyboard: every key sends the key position that types its label on the standard Russian layout (Windows "Russian", Android `keyboard_layout_russian.kcm` base/Shift levels). The receiving side must have the Russian layout active — the Android physical keyboard layout of the "Megingiard Virtual Keyboard" device, or the top-screen game's own layout switch. uinput carries key positions only, so Megingiard cannot produce Cyrillic on a host that has a Latin layout active.
+  - Ergonomic letters page: 11 / 11 / 9 letter keys (`й…х`, `ф…э`, `я…ю`); `ё` is the first long-press option of `е`, `ъ` the long-press option of `х` and `ь`; digits `1–0` sit on `й…з`, Russian-typable symbols on the other keys.
+  - Symbols and numeric pages and the `,` / `.` keys are Russian-layout specific (`.` = `KEY_SLASH`, `,` = Shift+`KEY_SLASH`, `/` = Shift+`KEY_BACKSLASH`, `"` `№` `;` `:` `?` on Shift+2/3/4/6/7) and offer only characters the Russian layout can type (no `@ # $ ^ & [ ] { } < > ' ~ |` or backquote). The `ABC` switcher reads `АБВ`.
+  - Compact full page: standard Russian 6-row layout (`ё` on `KEY_GRAVE`, `х ъ ж э б ю` on the bracket/semicolon/apostrophe/comma/period keys, `.`/`,` on `KEY_SLASH`, `\`/`/` on `KEY_BACKSLASH`).
 - In ergonomic modes, the keyboard features a **4-row key layout** alongside two horizontal toolbars (`KeyboardTopToolbar` above the keys and `KeyboardBottomToolbar` below the keys).
 - The keyboard MUST support dynamic layout sub-modes (`KeyboardMode`):
   - **LETTERS (`KeyboardMode.LETTERS`):** standard 4-row alphabetic keys, with superscript digits/symbols visible on keys that provide long-press popup options.
@@ -45,7 +49,8 @@ The Virtual Keyboard feature turns the secondary display into a full hardware ke
 - Holding the backspace key (`"bksp"`) triggers an initial key injection on press, followed after **500 ms** by repeated keystrokes every **30 ms** until released.
 - Holding a character key in ergonomic modes triggers a long-press popup options bubble (`CharPopupOverlay`) after **400 ms** if the key defines secondary options (`getPopupOptions(keyDef)`).
 - Standard character keys do not repeat on hold; their single keystroke injection is deferred until finger release so long-press popup selection or spacebar cursor dragging can supersede it. When a second pointer presses another non-mode-switch normal key (character key, `Enter`, or `Backspace`) while a prior character key press is still pending (two-thumb rollover), the prior pointer's character key is immediately committed and injected in press order without waiting for finger lift.
-- Dragging horizontally while a long-press popup is open selects among the available options. Releasing the finger injects the selected character via `KeyboardViewModel.injectPopupSelection` (`LinuxKeycodes.charToKeyMapping`) and dismisses the popup.
+- Dragging horizontally while a long-press popup is open selects among the available options. Releasing the finger injects the selected character via `KeyboardViewModel.injectPopupSelection` (`KbLayout.charToKeyMapping`: `LinuxKeycodes.charToKeyMapping` for the Latin layouts, `LinuxKeycodes.russianCharToKeyMapping` for ЙЦУКЕН), releases STICKY modifiers like any other key injection (FR-K2), and dismisses the popup.
+- While Shift or Caps is active, single-letter popup options (such as `ё`) are offered and injected upper-case (`getPopupOptions(keyDef, isShiftOrCapsActive)`); digit and symbol options are unchanged.
 - On the compact full keyboard layout (`KeyboardMode.FULL`), long-pressing keys does not show secondary popup options; only the single-character preview popup is shown, and moving the finger performs slide-to-correct across keys.
 - When haptic feedback is enabled (`TouchpadSettings.touchpadHapticsEnabled`), `KeyboardGestureProcessor.onHapticFeedback` triggers light haptic pulses (`HapticStrength.LIGHT`) on key presses, modifier presses and long-press latches, long-press popup openings and option selection shifts, and spacebar cursor navigation steps.
 
@@ -76,7 +81,7 @@ The Virtual Keyboard feature turns the secondary display into a full hardware ke
 
 - Tapping the Settings gear button in `KeyboardBottomToolbar` MUST open `KeyboardSettingsOverlay` on the primary (top) display while the virtual keyboard remains active, visible, and interactive on the secondary (bottom) display.
 - `KeyboardSettingsOverlay` MUST present four settings cards matching Global Settings (under the Input category):
-  1. **Keyboard Layout:** choice card selecting between **QWERTZ**, **QWERTY**, and **AZERTY**.
+  1. **Keyboard Layout:** choice card selecting between **QWERTZ**, **QWERTY**, **AZERTY**, and **ЙЦУКЕН** (labels from `KbLayout.displayName`).
   2. **Keyboard Touchpad:** toggle enabling or disabling the touchpad area above the keyboard (`kb_touchpad_enabled`).
   3. **Auto-Open on Text Focus:** toggle enabling or disabling accessibility-driven auto-open (`kb_auto_open_on_focus`).
   4. **Auto-Hide on Focus Loss:** toggle enabling or disabling automatic dismissal of an auto-opened keyboard when focus leaves a text field or the top-screen app changes (`kb_auto_hide_on_focus_loss`).
@@ -186,6 +191,7 @@ data class KeyDef(
 )
 ```
 
+- **Layout selection:** `keyboardLayoutFor(kbLayout, mode)` builds the grid for `KeyboardScreen`. The Latin layouts share the `SYMBOLS_1` and `NUMERIC` pages; `jcukenLayout` has its own symbols page and passes Russian-layout `/ , .` keys to the shared numeric page builder (FR-K1a).
 - **Ergonomic modes (`LETTERS`, `SYMBOLS_1`, `NUMERIC`):** 4 rows per layout, paired with `KeyboardTopToolbar` (`ESC`, `TAB`, `CTRL`, `ALT`, macro row toggle, and clipboard shortcuts `Select All`, `Cut`, `Copy`, `Paste`).
 - **Compact Full mode (`FULL`):** 6 rows per layout with uniform `15.0f` row weight, sharing a common top function row (`Esc`, `F1–F12`, `Print`, `Del`) and bottom bar (`Ctrl`, `Meta`, `Alt`, `Space`, `AltGr`, `RCtrl`, `Left`, `Up`, `Down`, `Right`).
 - **Gapless Hit-Testing:** Each `KeyCap` records `KeyBounds` on its unpadded outer layout cell (while applying `1 dp` horizontal and `3 dp` vertical visual inset padding inside the cell), so adjacent key touch targets tile edge-to-edge. For touches on outer grid margins or fractional-pixel boundaries, `KeyboardGestureProcessor.findKeyAt` falls back to the key with the minimum squared distance to its `KeyBounds` rectangle (`KeyBounds.distanceSquaredTo`), eliminating dead spots across the keyboard grid.
@@ -208,7 +214,7 @@ data class KeyDef(
 
 | Setting                 | DataStore Key               | Default  | Description                                                                   |
 | ----------------------- | --------------------------- | -------- | ----------------------------------------------------------------------------- |
-| Keyboard Layout         | `kb_layout`                 | `QWERTZ` | Regional layout variant (`QWERTZ`, `QWERTY`, `AZERTY`)                        |
+| Keyboard Layout         | `kb_layout`                 | `QWERTZ` | Regional layout variant (`QWERTZ`, `QWERTY`, `AZERTY`, `JCUKEN`)              |
 | Keyboard Touchpad       | `kb_touchpad_enabled`       | `true`   | Show relative touchpad area above the keyboard container                      |
 | Auto-Open on Focus      | `kb_auto_open_on_focus`     | `true`   | Auto-open bottom keyboard when top text field is focused                      |
 | Auto-Hide on Focus Loss | `kb_auto_hide_on_focus_loss`| `true`   | Auto-close an auto-opened keyboard when focus leaves a text field or switches |
@@ -233,8 +239,8 @@ data class KeyDef(
 | **`:companion:domain`** | [AutoKeyboardFocusCoordinator.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/keyboard/AutoKeyboardFocusCoordinator.kt) | Accessibility focus state machine for auto-opening/closing the keyboard with manual-dismiss hysteresis |
 | **`:companion:domain`** | [KeyboardSettings.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/settings/KeyboardSettings.kt) | DataStore-backed settings singleton (`kbLayout`, `kbTouchpadEnabled`, `kbAutoOpenOnFocus`) |
 | **`:companion:domain`** | [MouseInjector.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/input/MouseInjector.kt) | Shared facade for relative mouse movements, clicks, and scroll events over `PrivdClient` |
-| **`:shared:core`** | [KeyboardLayout.kt](../../../shared/core/src/main/kotlin/com/stormpanda/megingiard/keyboard/KeyboardLayout.kt) | `KeyDef`, `KeyboardMode`, `KbLayout`, QWERTZ/QWERTY/AZERTY layout builders, and `resolveDisplayLabel` |
-| **`:shared:core`** | [LinuxKeycodes.kt](../../../shared/core/src/main/kotlin/com/stormpanda/megingiard/keyboard/LinuxKeycodes.kt) | Linux `input-event-codes.h` `KEY_*` constants and `charToKeyMapping` lookup table |
+| **`:shared:core`** | [KeyboardLayout.kt](../../../shared/core/src/main/kotlin/com/stormpanda/megingiard/keyboard/KeyboardLayout.kt) | `KeyDef`, `KeyboardMode`, `KbLayout` (+ `displayName`, `charToKeyMapping`), QWERTZ/QWERTY/AZERTY/ЙЦУКЕН layout builders, `keyboardLayoutFor`, and `resolveDisplayLabel` |
+| **`:shared:core`** | [LinuxKeycodes.kt](../../../shared/core/src/main/kotlin/com/stormpanda/megingiard/keyboard/LinuxKeycodes.kt) | Linux `input-event-codes.h` `KEY_*` constants, `charToKeyMapping` (US) and `russianCharToKeyMapping` (Russian layout) lookup tables |
 | **`:companion:domain`** | [PopupState.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/keyboard/PopupState.kt) | Immutable model representing an active key preview or long-press character popup |
 | **`:companion:domain`** | [KeyBounds.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/keyboard/KeyBounds.kt) | Bounding-box model for key hit-testing (`contains`, `distanceSquaredTo`) and popup positioning |
 | Native Source | `companion/ui/src/main/cpp/megingiard_privd.c` | Megingiard System Service daemon handling `/dev/uinput` keyboard and mouse devices |

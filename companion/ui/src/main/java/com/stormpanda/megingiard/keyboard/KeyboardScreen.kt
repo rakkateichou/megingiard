@@ -110,13 +110,7 @@ fun KeyboardScreen(modifier: Modifier = Modifier) {
 
     val layoutState =
         remember(kbLayout, keyboardMode) {
-            val grid =
-                when (kbLayout) {
-                    KbLayout.QWERTY -> qwertyLayout(keyboardMode)
-                    KbLayout.AZERTY -> azertyLayout(keyboardMode)
-                    KbLayout.QWERTZ -> qwertzLayout(keyboardMode)
-                }
-            KeyboardLayoutState(keyboardMode, grid)
+            KeyboardLayoutState(keyboardMode, keyboardLayoutFor(kbLayout, keyboardMode))
         }
 
     val densityVal = density.density
