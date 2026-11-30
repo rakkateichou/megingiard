@@ -16,14 +16,40 @@ private const val STEAMAPPS_COMMON = "steamapps\\common\\"
 private const val EXE_EXT = ".exe"
 private const val STEAM_SUFFIX = ".steam"
 
-private val SYSTEM_HELPERS =
+/**
+ * Programs Wine runs from its own `C:\windows` tree. A process with one of these names is Wine's,
+ * unless its executable sits inside a `steamapps\common\<Game>\` folder: Wine never runs its
+ * built-ins from there, so such a binary is the game's own (Sea Dogs: City of Abandoned Ships ships
+ * `START.exe`). Matched by exact executable name only.
+ */
+private val WINE_BUILTIN_PROGRAMS =
     setOf(
-        "wineserver",
         "services.exe",
         "winedevice.exe",
         "explorer.exe",
+        "winemenubuilder.exe",
+        "plugplay.exe",
+        "svchost.exe",
+        "rpcss.exe",
+        "start.exe",
+        "conhost.exe",
+        "mountmgr.exe",
+        "rundll32.exe",
+        "wineboot.exe",
+        "winecfg.exe",
+        "winedbg.exe",
+        "msiexec.exe",
+        "regedit.exe",
+        "cmd.exe",
+    )
+
+/** Emulator, Steam and installer helpers that are never the game, wherever they run from. */
+private val SYSTEM_HELPERS =
+    setOf(
+        "wineserver",
         "winhandler.exe",
         "tabtip.exe",
+        "gn-activate.exe",
         "steamclient_loader_x64.exe",
         "steamclient_loader_x86.exe",
         "steamclient_loader.exe",
@@ -38,7 +64,6 @@ private val SYSTEM_HELPERS =
         "vrdashboard.exe",
         "vrwebhelper.exe",
         "vrstartup.exe",
-        "winemenubuilder.exe",
         "crashhandler.exe",
         "crashhandler64.exe",
         "dxsetup.exe",
@@ -47,19 +72,6 @@ private val SYSTEM_HELPERS =
         "vcredist_x64.exe",
         "vcredist_x86.exe",
         "pulseaudio",
-        "plugplay.exe",
-        "svchost.exe",
-        "rpcss.exe",
-        "start.exe",
-        "conhost.exe",
-        "mountmgr.exe",
-        "rundll32.exe",
-        "wineboot.exe",
-        "winecfg.exe",
-        "winedbg.exe",
-        "msiexec.exe",
-        "regedit.exe",
-        "cmd.exe",
     )
 
 private val STEAM_RUNTIME_FOLDER_PREFIXES =
@@ -366,10 +378,20 @@ object PcEmulatorDetector : EmulatorDetector {
         return null
     }
 
+    /**
+     * @param insideSteamGameFolder true when [normalizedPath] is relative to a `steamapps\common\<Game>\`
+     *   folder, where a [WINE_BUILTIN_PROGRAMS] name belongs to the game rather than to Wine.
+     */
     private fun isSystemBinary(
         exeName: String,
         normalizedPath: String,
+        insideSteamGameFolder: Boolean = false,
     ): Boolean {
+        if (!insideSteamGameFolder &&
+            WINE_BUILTIN_PROGRAMS.any { builtin -> exeName.equals(builtin, ignoreCase = true) }
+        ) {
+            return true
+        }
         if (SYSTEM_HELPERS.any { helper ->
                 exeName.equals(helper, ignoreCase = true) ||
                     normalizedPath.contains(helper, ignoreCase = true)
@@ -429,13 +451,14 @@ object PcEmulatorDetector : EmulatorDetector {
             if (exeIndex != -1) {
                 val relativeExePath = segment.substring(0, exeIndex + EXE_EXT_LEN).trim().removeSurrounding("\"")
                 val exeName = relativeExePath.substringAfterLast('\\').trim().removeSurrounding("\"")
-                if (exeName.isNotEmpty() && !isSystemBinary(exeName, relativeExePath)) {
+                if (exeName.isNotEmpty() && !isSystemBinary(exeName, relativeExePath, insideSteamGameFolder = true)) {
                     return GameProcessCandidate(
                         folderName = rawFolder,
                         binaryName = exeName,
                         isSteamappsCommon = true,
                     )
                 }
+                AppLog.d(TAG, "Skipping helper $exeName in steamapps\\common\\$rawFolder")
                 continue
             }
 

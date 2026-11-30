@@ -378,4 +378,86 @@ class PcEmulatorDetectorTest {
         assertEquals("Celeste.steam", session?.romIdentifier)
         assertEquals("GameNative", session?.coreOrBackend)
     }
+
+    @Test
+    fun parseSessionFromProcesses_gameBinaryNamedLikeWineBuiltin_isDetected() {
+        // Process list captured from GameNative 1.4.1 on an AYN Thor running Sea Dogs: City of Abandoned Ships,
+        // whose game binary is START.exe — the same name as Wine's own start.exe helper (still running here too).
+        val procList =
+            """
+            PROC 30328 10128 app.gamenative
+            PROC 3893 10128 start.exe /exec explorer /desktop=shell,1280x720 winhandler.exe
+            PROC 3996 10128 C:\windows\system32\services.exe
+            PROC 4011 10128 C:\windows\system32\winedevice.exe
+            PROC 4099 10128 C:\windows\system32\explorer.exe /desktop=shell,1280x720 winhandler.exe "C:\\Program Files (x86)\\Steam\\steamclient_loader_x64.exe"
+            PROC 4125 10128 winhandler.exe "C:\\Program Files (x86)\\Steam\\steamclient_loader_x64.exe"
+            PROC 4164 10128 C:\Program Files (x86)\Steam\steamclient_loader_x64.exe
+            PROC 4212 10128 C:\Program Files (x86)\Steam\steamapps\common\Sea Dogs City of Abandoned Ships\START.exe
+            PROC 4436 10128 Z:\data\user\0\app.gamenative\files\gamescope\bin\gn-activate.exe --watch
+            """.trimIndent()
+
+        val session = PcEmulatorDetector.parseSessionFromProcesses("app.gamenative", procList)
+
+        assertNotNull(session)
+        assertEquals("Sea Dogs City of Abandoned Ships", session?.gameTitle)
+        assertEquals("Sea Dogs City of Abandoned Ships.steam", session?.romIdentifier)
+    }
+
+    @Test
+    fun parseSessionFromProcesses_wineBuiltinsOutsideGameFolders_stayIgnored() {
+        val procList =
+            """
+            PROC 30328 10128 app.gamenative
+            PROC 3893 10128 start.exe /exec explorer /desktop=shell,1280x720 winhandler.exe
+            PROC 3894 10128 C:\windows\system32\cmd.exe /c run.bat
+            PROC 3895 10128 C:\windows\system32\start.exe /unix /data/game.exe
+            PROC 4164 10128 C:\Program Files (x86)\Steam\steamclient_loader_x64.exe
+            """.trimIndent()
+
+        assertNull(PcEmulatorDetector.parseSessionFromProcesses("app.gamenative", procList))
+    }
+
+    @Test
+    fun parseSessionFromProcesses_gameNativeContainerWithoutGame_isNotAGame() {
+        // Same GameNative 1.4.1 container as above with no game running: only Wine and GameNative helpers.
+        val procList =
+            """
+            PROC 30328 10128 app.gamenative
+            PROC 3893 10128 start.exe /exec explorer /desktop=shell,1280x720 winhandler.exe
+            PROC 3996 10128 C:\windows\system32\services.exe
+            PROC 4011 10128 C:\windows\system32\winedevice.exe
+            PROC 4099 10128 C:\windows\system32\explorer.exe /desktop=shell,1280x720 winhandler.exe "C:\\Program Files (x86)\\Steam\\steamclient_loader_x64.exe"
+            PROC 4125 10128 winhandler.exe "C:\\Program Files (x86)\\Steam\\steamclient_loader_x64.exe"
+            PROC 4164 10128 C:\Program Files (x86)\Steam\steamclient_loader_x64.exe
+            PROC 4436 10128 Z:\data\user\0\app.gamenative\files\gamescope\bin\gn-activate.exe --watch
+            """.trimIndent()
+
+        assertNull(PcEmulatorDetector.parseSessionFromProcesses("app.gamenative", procList))
+    }
+
+    @Test
+    fun parseSessionFromProcesses_gameNameEndingInWineBuiltinName_isDetected() {
+        val procList =
+            """
+            PROC 30328 10128 app.gamenative
+            PROC 3893 10128 start.exe /exec explorer /desktop=shell,1280x720 winhandler.exe
+            PROC 4212 10128 D:\Games\Space Explorer\SpaceExplorer.exe
+            """.trimIndent()
+
+        val session = PcEmulatorDetector.parseSessionFromProcesses("app.gamenative", procList)
+
+        assertNotNull(session)
+        assertEquals("Space Explorer", session?.gameTitle)
+    }
+
+    @Test
+    fun parseSessionFromProcesses_redistributableInsideGameFolder_staysIgnored() {
+        val procList =
+            """
+            PROC 30328 10128 app.gamenative
+            PROC 4212 10128 C:\Program Files (x86)\Steam\steamapps\common\Some Game\_CommonRedist\vcredist\vc_redist.x64.exe /quiet
+            """.trimIndent()
+
+        assertNull(PcEmulatorDetector.parseSessionFromProcesses("app.gamenative", procList))
+    }
 }
