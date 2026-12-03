@@ -28,6 +28,7 @@ import com.stormpanda.megingiard.AppStateManager
 import com.stormpanda.megingiard.R
 import com.stormpanda.megingiard.keyboard.AutoKeyboardFocusCoordinator
 import com.stormpanda.megingiard.macropad.AutoSwitchCoordinator
+import com.stormpanda.megingiard.macropad.ForegroundAppSeed
 import com.stormpanda.megingiard.onboarding.OnboardingWizardManager
 import com.stormpanda.megingiard.privd.AutoSetupLanguageConfig
 import com.stormpanda.megingiard.privd.PrivdBootstrapper
@@ -56,6 +57,8 @@ import java.util.Locale
 
 private const val TAG = "MegingiardAccessService"
 private const val AUTO_TOGGLE_MAX_ATTEMPTS = 25
+private const val FOREGROUND_SEED_ATTEMPTS = 10
+private const val FOREGROUND_SEED_INTERVAL_MS = 500L
 private const val AUTO_TOGGLE_STEP_DELAY_MS = 350L
 private const val AUTO_SETUP_WARMUP_DELAY_MS = 400L
 private const val DEV_MODE_CLICK_COUNT = 7
@@ -94,6 +97,7 @@ class MegingiardAccessibilityService : AccessibilityService() {
                 !OnboardingWizardManager.isWizardActive.value &&
                 !AppStateManager.isPrivdPromptActive.value
         AppStateManager.setAccessibilityActive(true)
+        seedForegroundApp()
 
         if (shouldAutoConnectPrivd) {
             serviceScope.launch(Dispatchers.IO) {
@@ -134,6 +138,37 @@ class MegingiardAccessibilityService : AccessibilityService() {
             }
         }
     }
+
+    /** Picks the profile of an app that was already in front before the service connected; see [ForegroundAppSeed]. */
+    private fun seedForegroundApp() {
+        serviceScope.launch {
+            val seeded =
+                ForegroundAppSeed.run(FOREGROUND_SEED_ATTEMPTS, FOREGROUND_SEED_INTERVAL_MS, ::primaryForegroundPackage)
+            when {
+                seeded != null -> AppLog.i(TAG, "seedForegroundApp: $seeded is already in the foreground")
+                AutoSwitchCoordinator.foregroundApp.value == null ->
+                    AppLog.w(TAG, "seedForegroundApp: no app window found on the primary display")
+            }
+        }
+    }
+
+    private fun primaryForegroundPackage(): String? =
+        try {
+            ForegroundAppSeed.primaryPackage(
+                windows.map {
+                    ForegroundAppSeed.Window(
+                        packageName = it.root?.packageName?.toString(),
+                        isApplication = it.type == AccessibilityWindowInfo.TYPE_APPLICATION,
+                        displayId = it.displayId,
+                    )
+                },
+                ownPackage = packageName,
+                primaryDisplay = Display.DEFAULT_DISPLAY,
+            )
+        } catch (e: Exception) {
+            AppLog.w(TAG, "primaryForegroundPackage: windows threw: $e")
+            null
+        }
 
     private fun updateSubscribedEventTypes(needsFocusAndClickEvents: Boolean) {
         val currentInfo = serviceInfo ?: return
