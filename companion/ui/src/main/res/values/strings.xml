@@ -54,6 +54,7 @@
     <string name="cd_kb_layout">Keyboard Layout</string>
     <string name="cd_kb_collapse">Collapse Keyboard</string>
     <string name="cd_kb_settings">Keyboard Settings</string>
+    <string name="cd_kb_layout_switch">Switch keyboard layout (now %1$s)</string>
     <string name="settings_kb_layout">Keyboard layout</string>
     <string name="settings_kb_touchpad">Keyboard Touchpad</string>
     <string name="settings_kb_touchpad_desc">Show touchpad on top of the keyboard</string>
@@ -61,6 +62,9 @@
     <string name="settings_kb_auto_open_on_focus_desc">Automatically open Megingiard\'s keyboard on the bottom screen when a text field is focused on the top screen</string>
     <string name="settings_kb_auto_hide_on_focus_loss">Auto-hide on focus loss</string>
     <string name="settings_kb_auto_hide_on_focus_loss_desc">Automatically close the auto-opened keyboard when focus leaves a text field or switches apps on the top screen</string>
+    <string name="settings_kb_layout_switch_key">Layout button also sends</string>
+    <string name="settings_kb_layout_switch_key_desc">The globe button at the bottom of the keyboard switches between ЙЦУКЕН and the Latin layout you used last. It can also send a key so that the receiving side switches its layout too: \\ (a game\'s own Russian layout toggle on the backslash key), Ctrl+Space (Android, with two physical keyboard layouts set for \"Megingiard Virtual Keyboard\") or Alt+Shift (Windows). Hold the button to switch only the keyboard\'s labels, when the two got out of step.</string>
+    <string name="settings_kb_layout_switch_key_none">Nothing</string>
 
     <!-- Input method (touchpad + keyboard trackpoint) -->
 

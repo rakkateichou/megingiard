@@ -1,6 +1,9 @@
 package com.stormpanda.megingiard.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.preferencesOf
+import com.stormpanda.megingiard.keyboard.KbLayout
+import com.stormpanda.megingiard.keyboard.KbLayoutSwitchKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -11,6 +14,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -126,5 +130,78 @@ class KeyboardSettingsTest {
             KeyboardSettings.setKbAutoHideOnFocusLoss(true)
             testScheduler.advanceUntilIdle()
             assertTrue(KeyboardSettings.kbAutoHideOnFocusLoss.value)
+        }
+
+    @Test
+    fun testLatinLayoutFollowsLatinChoicesOnly() =
+        runTest(testDispatcher) {
+            val testScope = CoroutineScope(SupervisorJob() + testDispatcher)
+            val testDataStore =
+                PreferenceDataStoreFactory.create(
+                    produceFile = { tempFile },
+                    scope = testScope,
+                )
+            KeyboardSettings.resetForTesting()
+            KeyboardSettings.init(testDataStore, testScope)
+
+            KeyboardSettings.setKbLayout(KbLayout.QWERTY)
+            KeyboardSettings.setKbLayout(KbLayout.JCUKEN)
+            testScheduler.advanceUntilIdle()
+            assertEquals(KbLayout.JCUKEN, KeyboardSettings.kbLayout.value)
+            assertEquals(KbLayout.QWERTY, KeyboardSettings.kbLatinLayout.value)
+
+            val prefs = testDataStore.data.first()
+            assertEquals(KbLayout.JCUKEN.name, prefs[KEY_KB_LAYOUT])
+            assertEquals(KbLayout.QWERTY.name, prefs[KEY_KB_LATIN_LAYOUT])
+        }
+
+    @Test
+    fun testLatinLayoutLoadsFromOlderSettings() {
+        KeyboardSettings.resetForTesting()
+        // Saved before the switch button existed: only kb_layout, and it is Latin.
+        KeyboardSettings.loadFrom(preferencesOf(KEY_KB_LAYOUT to KbLayout.AZERTY.name))
+        assertEquals(KbLayout.AZERTY, KeyboardSettings.kbLatinLayout.value)
+
+        // ЙЦУКЕН with no saved Latin layout keeps the default.
+        KeyboardSettings.resetForTesting()
+        KeyboardSettings.loadFrom(preferencesOf(KEY_KB_LAYOUT to KbLayout.JCUKEN.name))
+        assertEquals(KbLayout.QWERTZ, KeyboardSettings.kbLatinLayout.value)
+
+        // A saved Latin layout wins, and an unknown name is ignored.
+        KeyboardSettings.resetForTesting()
+        KeyboardSettings.loadFrom(
+            preferencesOf(
+                KEY_KB_LAYOUT to KbLayout.JCUKEN.name,
+                KEY_KB_LATIN_LAYOUT to KbLayout.QWERTY.name,
+                KEY_KB_LAYOUT_SWITCH_KEY to "NO_SUCH_KEY",
+            ),
+        )
+        assertEquals(KbLayout.QWERTY, KeyboardSettings.kbLatinLayout.value)
+        assertEquals(KbLayoutSwitchKey.NONE, KeyboardSettings.kbLayoutSwitchKey.value)
+        KeyboardSettings.resetForTesting()
+    }
+
+    @Test
+    fun testLayoutSwitchKeySetting() =
+        runTest(testDispatcher) {
+            val testScope = CoroutineScope(SupervisorJob() + testDispatcher)
+            val testDataStore =
+                PreferenceDataStoreFactory.create(
+                    produceFile = { tempFile },
+                    scope = testScope,
+                )
+            KeyboardSettings.resetForTesting()
+            KeyboardSettings.init(testDataStore, testScope)
+            assertEquals(KbLayoutSwitchKey.NONE, KeyboardSettings.kbLayoutSwitchKey.value)
+
+            KeyboardSettings.setKbLayoutSwitchKey(KbLayoutSwitchKey.BACKSLASH)
+            testScheduler.advanceUntilIdle()
+            assertEquals(KbLayoutSwitchKey.BACKSLASH, KeyboardSettings.kbLayoutSwitchKey.value)
+            assertEquals(KbLayoutSwitchKey.BACKSLASH.name, testDataStore.data.first()[KEY_KB_LAYOUT_SWITCH_KEY])
+
+            KeyboardSettings.resetForTesting()
+            KeyboardSettings.loadFrom(testDataStore.data.first())
+            assertEquals(KbLayoutSwitchKey.BACKSLASH, KeyboardSettings.kbLayoutSwitchKey.value)
+            KeyboardSettings.resetForTesting()
         }
 }

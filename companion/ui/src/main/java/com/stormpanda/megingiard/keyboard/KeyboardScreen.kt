@@ -209,8 +209,17 @@ fun KeyboardScreen(modifier: Modifier = Modifier) {
 
             KeyboardBottomToolbar(
                 keyboardMode = keyboardMode,
+                layoutLanguageTag = kbLayout.languageTag,
                 onModeToggle = { nextMode -> viewModel.setKeyboardMode(nextMode) },
                 onCollapseClick = { AppStateManager.setFullscreenKeyboardActive(false) },
+                onLayoutSwitch = {
+                    viewModel.gestureProcessor.onHapticFeedback()
+                    viewModel.switchKbLayout(sendHostKey = true)
+                },
+                onLayoutSwitchLongPress = {
+                    viewModel.gestureProcessor.onHapticFeedback()
+                    viewModel.switchKbLayout(sendHostKey = false)
+                },
                 onSettingsClick = { AppStateManager.setKeyboardSettingsOpen(true) },
             )
         }

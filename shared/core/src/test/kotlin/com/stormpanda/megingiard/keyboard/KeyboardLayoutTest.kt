@@ -1,6 +1,7 @@
 package com.stormpanda.megingiard.keyboard
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -255,6 +256,56 @@ class KeyboardLayoutTest {
         }
         assertNull(KbLayout.JCUKEN.charToKeyMapping('@'))
         assertEquals(LinuxKeycodes.charToKeyMapping('@'), KbLayout.QWERTY.charToKeyMapping('@'))
+    }
+
+    @Test
+    fun `layout switch goes to ЙЦУКЕН from Latin and back to the last Latin layout`() {
+        for (latin in listOf(KbLayout.QWERTY, KbLayout.QWERTZ, KbLayout.AZERTY)) {
+            assertTrue(latin.isLatin)
+            assertEquals(KbLayout.JCUKEN, latin.switchTarget(latinLayout = KbLayout.QWERTZ))
+            assertEquals(latin, KbLayout.JCUKEN.switchTarget(latinLayout = latin))
+        }
+        assertFalse(KbLayout.JCUKEN.isLatin)
+        assertEquals(KbLayout.QWERTY, KbLayout.JCUKEN.switchTarget(latinLayout = KbLayout.JCUKEN))
+    }
+
+    @Test
+    fun `every layout has a two-letter language tag`() {
+        assertEquals("EN", KbLayout.QWERTY.languageTag)
+        assertEquals("DE", KbLayout.QWERTZ.languageTag)
+        assertEquals("FR", KbLayout.AZERTY.languageTag)
+        assertEquals("RU", KbLayout.JCUKEN.languageTag)
+        assertEquals(KbLayout.entries.size, KbLayout.entries.map { it.languageTag }.toSet().size)
+    }
+
+    @Test
+    fun `layout switch keys press in order and release in reverse`() {
+        assertEquals(emptyList<Pair<Int, Boolean>>(), KbLayoutSwitchKey.NONE.keyEvents())
+        assertEquals(
+            listOf(LinuxKeycodes.KEY_BACKSLASH to true, LinuxKeycodes.KEY_BACKSLASH to false),
+            KbLayoutSwitchKey.BACKSLASH.keyEvents(),
+        )
+        assertEquals(
+            listOf(
+                LinuxKeycodes.KEY_LEFTCTRL to true,
+                LinuxKeycodes.KEY_SPACE to true,
+                LinuxKeycodes.KEY_SPACE to false,
+                LinuxKeycodes.KEY_LEFTCTRL to false,
+            ),
+            KbLayoutSwitchKey.CTRL_SPACE.keyEvents(),
+        )
+        assertEquals(
+            listOf(
+                LinuxKeycodes.KEY_LEFTALT to true,
+                LinuxKeycodes.KEY_LEFTSHIFT to true,
+                LinuxKeycodes.KEY_LEFTSHIFT to false,
+                LinuxKeycodes.KEY_LEFTALT to false,
+            ),
+            KbLayoutSwitchKey.ALT_SHIFT.keyEvents(),
+        )
+        for (key in KbLayoutSwitchKey.entries) {
+            assertEquals(key != KbLayoutSwitchKey.NONE, key.displayName.isNotEmpty())
+        }
     }
 
     @Test

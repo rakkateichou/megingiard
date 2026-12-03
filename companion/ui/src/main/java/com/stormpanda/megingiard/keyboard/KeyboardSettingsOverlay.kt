@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.KeyboardHide
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.runtime.Composable
@@ -28,6 +29,7 @@ private const val TAG = "KbSettingsOverlay"
 @Composable
 fun KeyboardSettingsOverlay(viewModel: KeyboardViewModel = viewModel()) {
     val currentLayout by viewModel.kbLayout.collectAsStateWithLifecycle()
+    val kbLayoutSwitchKey by viewModel.kbLayoutSwitchKey.collectAsStateWithLifecycle()
     val kbTouchpadEnabled by viewModel.kbTouchpadEnabled.collectAsStateWithLifecycle()
     val kbAutoOpenOnFocus by viewModel.kbAutoOpenOnFocus.collectAsStateWithLifecycle()
     val kbAutoHideOnFocusLoss by viewModel.kbAutoHideOnFocusLoss.collectAsStateWithLifecycle()
@@ -45,10 +47,12 @@ fun KeyboardSettingsOverlay(viewModel: KeyboardViewModel = viewModel()) {
     ) {
         KeyboardSettingsCards(
             kbLayout = currentLayout,
+            kbLayoutSwitchKey = kbLayoutSwitchKey,
             kbTouchpadEnabled = kbTouchpadEnabled,
             kbAutoOpenOnFocus = kbAutoOpenOnFocus,
             kbAutoHideOnFocusLoss = kbAutoHideOnFocusLoss,
             onKbLayoutChange = viewModel::setKbLayout,
+            onKbLayoutSwitchKeyChange = viewModel::setKbLayoutSwitchKey,
             onKbTouchpadEnabledChange = viewModel::setKbTouchpadEnabled,
             onKbAutoOpenOnFocusChange = viewModel::setKbAutoOpenOnFocus,
             onKbAutoHideOnFocusLossChange = viewModel::setKbAutoHideOnFocusLoss,
@@ -60,10 +64,12 @@ fun KeyboardSettingsOverlay(viewModel: KeyboardViewModel = viewModel()) {
 @Composable
 fun KeyboardSettingsCards(
     kbLayout: KbLayout,
+    kbLayoutSwitchKey: KbLayoutSwitchKey,
     kbTouchpadEnabled: Boolean,
     kbAutoOpenOnFocus: Boolean,
     kbAutoHideOnFocusLoss: Boolean,
     onKbLayoutChange: (KbLayout) -> Unit,
+    onKbLayoutSwitchKeyChange: (KbLayoutSwitchKey) -> Unit,
     onKbTouchpadEnabledChange: (Boolean) -> Unit,
     onKbAutoOpenOnFocusChange: (Boolean) -> Unit,
     onKbAutoHideOnFocusLossChange: (Boolean) -> Unit,
@@ -78,6 +84,20 @@ fun KeyboardSettingsCards(
         onPrevious = { onKbLayoutChange(KbLayout.entries.cycle(kbLayout, BumperDirection.PREV)) },
         onNext = { onKbLayoutChange(KbLayout.entries.cycle(kbLayout, BumperDirection.NEXT)) },
         modifier = modifier.firstDeckItem(isFirstItem),
+    )
+
+    GamepadChoiceCard(
+        title = stringResource(R.string.settings_kb_layout_switch_key),
+        description = stringResource(R.string.settings_kb_layout_switch_key_desc),
+        selectedText =
+            if (kbLayoutSwitchKey == KbLayoutSwitchKey.NONE) {
+                stringResource(R.string.settings_kb_layout_switch_key_none)
+            } else {
+                kbLayoutSwitchKey.displayName
+            },
+        icon = Icons.Rounded.Language,
+        onPrevious = { onKbLayoutSwitchKeyChange(KbLayoutSwitchKey.entries.cycle(kbLayoutSwitchKey, BumperDirection.PREV)) },
+        onNext = { onKbLayoutSwitchKeyChange(KbLayoutSwitchKey.entries.cycle(kbLayoutSwitchKey, BumperDirection.NEXT)) },
     )
 
     GamepadToggleCard(

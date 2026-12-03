@@ -41,6 +41,8 @@ internal val KEY_KB_LAYOUT = stringPreferencesKey("kb_layout")
 internal val KEY_KB_TOUCHPAD_ENABLED = booleanPreferencesKey("kb_touchpad_enabled")
 internal val KEY_KB_AUTO_OPEN_ON_FOCUS = booleanPreferencesKey("kb_auto_open_on_focus")
 internal val KEY_KB_AUTO_HIDE_ON_FOCUS_LOSS = booleanPreferencesKey("kb_auto_hide_on_focus_loss")
+internal val KEY_KB_LATIN_LAYOUT = stringPreferencesKey("kb_latin_layout")
+internal val KEY_KB_LAYOUT_SWITCH_KEY = stringPreferencesKey("kb_layout_switch_key")
 
 // Language
 internal val KEY_APP_LANGUAGE = stringPreferencesKey("app_language")
@@ -128,6 +130,8 @@ private val KEYBOARD_KEYS: Set<Preferences.Key<*>> =
         KEY_KB_TOUCHPAD_ENABLED,
         KEY_KB_AUTO_OPEN_ON_FOCUS,
         KEY_KB_AUTO_HIDE_ON_FOCUS_LOSS,
+        KEY_KB_LATIN_LAYOUT,
+        KEY_KB_LAYOUT_SWITCH_KEY,
     )
 private val MACROPAD_SETTINGS_KEYS: Set<Preferences.Key<*>> =
     setOf(
@@ -208,6 +212,8 @@ internal val STRING_KEYS: Set<Preferences.Key<*>> =
         KEY_DEFAULT_EXPORT_AUTHOR,
         KEY_THEME_MODE,
         KEY_KB_LAYOUT,
+        KEY_KB_LATIN_LAYOUT,
+        KEY_KB_LAYOUT_SWITCH_KEY,
         KEY_APP_LANGUAGE,
         KEY_LOG_LEVEL,
     )

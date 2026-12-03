@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -21,19 +22,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.stormpanda.megingiard.R
@@ -43,12 +51,19 @@ import com.stormpanda.megingiard.ui.MaterialSymbol
 private val KB_ROUNDED_8 = RoundedCornerShape(8.dp)
 private val KB_ROUNDED_18 = RoundedCornerShape(18.dp)
 private val KB_ROUNDED_16 = RoundedCornerShape(16.dp)
+private val KB_LS_OFFSET_Y = (-3).dp
+private val KB_LS_ICON_SIZE = 18.dp
+private val KB_LS_SPACING = 4.dp
+private const val KB_LS_CONTENT_ALPHA = 0.7f
 
 @Composable
 internal fun KeyboardBottomToolbar(
     keyboardMode: KeyboardMode,
+    layoutLanguageTag: String,
     onModeToggle: (KeyboardMode) -> Unit,
     onCollapseClick: () -> Unit,
+    onLayoutSwitch: () -> Unit,
+    onLayoutSwitchLongPress: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -62,13 +77,25 @@ internal fun KeyboardBottomToolbar(
                 .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BottomToolbarIconButton(
-            imageVector = Icons.Rounded.KeyboardArrowDown,
-            contentDescription = stringResource(R.string.cd_kb_collapse),
-            onClick = onCollapseClick,
-        )
-
-        Spacer(modifier = Modifier.weight(1f))
+        // Equal-weight sides keep the mode toggle centred with two buttons on the left.
+        Row(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BottomToolbarIconButton(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = stringResource(R.string.cd_kb_collapse),
+                onClick = onCollapseClick,
+            )
+            LayoutSwitchButton(
+                languageTag = layoutLanguageTag,
+                onClick = onLayoutSwitch,
+                onLongClick = onLayoutSwitchLongPress,
+            )
+        }
 
         KeyboardModeToggleButton(
             isFullModeActive = isFullModeActive,
@@ -78,12 +105,76 @@ internal fun KeyboardBottomToolbar(
             },
         )
 
-        Spacer(modifier = Modifier.weight(1f))
+        Row(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BottomToolbarIconButton(
+                imageVector = Icons.Rounded.Settings,
+                contentDescription = stringResource(R.string.cd_kb_settings),
+                onClick = onSettingsClick,
+            )
+        }
+    }
+}
 
-        BottomToolbarIconButton(
-            imageVector = Icons.Rounded.Settings,
-            contentDescription = stringResource(R.string.cd_kb_settings),
-            onClick = onSettingsClick,
+/**
+ * Globe button with the language of the current layout (EN, DE, FR or RU). Tap switches between ЙЦУКЕН and the last
+ * Latin layout and sends the host switch key; long press switches the labels only.
+ */
+@Composable
+private fun LayoutSwitchButton(
+    languageTag: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val colors = LocalAppColors.current
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnLongClick by rememberUpdatedState(onLongClick)
+    var isPressed by remember { mutableStateOf(false) }
+    val description = stringResource(R.string.cd_kb_layout_switch, languageTag)
+    Row(
+        modifier =
+            Modifier
+                .fillMaxHeight()
+                .width(KB_GLOBE_BUTTON_WIDTH)
+                .offset(y = KB_LS_OFFSET_Y)
+                .clip(KB_ROUNDED_8)
+                .background(if (isPressed) colors.keyPressed else Color.Transparent)
+                .semantics { contentDescription = description }
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onPress = {
+                            isPressed = true
+                            try {
+                                awaitRelease()
+                            } finally {
+                                isPressed = false
+                            }
+                        },
+                        onTap = { currentOnClick() },
+                        onLongPress = { currentOnLongClick() },
+                    )
+                },
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Language,
+            contentDescription = null,
+            tint = colors.onSurface.copy(alpha = KB_LS_CONTENT_ALPHA),
+            modifier = Modifier.size(KB_LS_ICON_SIZE),
+        )
+        Spacer(modifier = Modifier.width(KB_LS_SPACING))
+        Text(
+            text = languageTag,
+            color = colors.onSurface.copy(alpha = KB_LS_CONTENT_ALPHA),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
         )
     }
 }

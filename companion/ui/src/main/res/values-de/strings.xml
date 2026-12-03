@@ -54,6 +54,7 @@
     <string name="cd_kb_layout">Tastaturlayout</string>
     <string name="cd_kb_collapse">Tastatur einklappen</string>
     <string name="cd_kb_settings">Tastatur-Einstellungen</string>
+    <string name="cd_kb_layout_switch">Tastaturlayout wechseln (jetzt %1$s)</string>
     <string name="settings_kb_layout">Tastaturlayout</string>
     <string name="settings_kb_touchpad">Tastatur-Touchpad</string>
     <string name="settings_kb_touchpad_desc">Touchpad über der Tastatur anzeigen</string>
@@ -61,6 +62,9 @@
     <string name="settings_kb_auto_open_on_focus_desc">Öffnet Megingiards Tastatur automatisch auf dem unteren Bildschirm, wenn ein Textfeld auf dem oberen Bildschirm fokussiert wird</string>
     <string name="settings_kb_auto_hide_on_focus_loss">Automatisch ausblenden bei Fokusverlust</string>
     <string name="settings_kb_auto_hide_on_focus_loss_desc">Schließt die automatisch geöffnete Tastatur, wenn der Fokus ein Textfeld verlässt oder die App auf dem oberen Bildschirm wechselt</string>
+    <string name="settings_kb_layout_switch_key">Layout-Taste sendet auch</string>
+    <string name="settings_kb_layout_switch_key_desc">Die Globus-Taste unten auf der Tastatur wechselt zwischen ЙЦУКЕН und dem zuletzt genutzten lateinischen Layout. Sie kann zusätzlich eine Taste senden, damit auch die empfangende Seite ihr Layout wechselt: \\ (der eigene Russisch-Umschalter eines Spiels auf der Backslash-Taste), Strg+Leertaste (Android, mit zwei physischen Tastaturlayouts für \"Megingiard Virtual Keyboard\") oder Alt+Umschalt (Windows). Gedrückt halten wechselt nur die Beschriftung der Tastatur, falls beide auseinandergeraten sind.</string>
+    <string name="settings_kb_layout_switch_key_none">Nichts</string>
 
     <!-- Input method (touchpad + keyboard trackpoint) -->
 

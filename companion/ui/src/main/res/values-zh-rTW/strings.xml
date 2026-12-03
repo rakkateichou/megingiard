@@ -54,6 +54,7 @@
     <string name="cd_kb_layout">鍵盤配置</string>
     <string name="cd_kb_collapse">收起鍵盤</string>
     <string name="cd_kb_settings">鍵盤設定</string>
+    <string name="cd_kb_layout_switch">切換鍵盤配置（目前 %1$s）</string>
     <string name="settings_kb_layout">鍵盤配置</string>
     <string name="settings_kb_touchpad">鍵盤觸控板</string>
     <string name="settings_kb_touchpad_desc">在鍵盤上方顯示觸控板</string>
@@ -61,6 +62,9 @@
     <string name="settings_kb_auto_open_on_focus_desc">當頂部螢幕聚焦文字輸入框時，自動於底部螢幕展開 Megingiard 虛擬鍵盤</string>
     <string name="settings_kb_auto_hide_on_focus_loss">失去焦點時自動隱藏</string>
     <string name="settings_kb_auto_hide_on_focus_loss_desc">當頂部螢幕離開文字輸入框或切換應用程式時，自動收起自動開啟的虛擬鍵盤</string>
+    <string name="settings_kb_layout_switch_key">配置按鈕同時送出</string>
+    <string name="settings_kb_layout_switch_key_desc">鍵盤底部的地球按鈕可在 ЙЦУКЕН 與上次使用的拉丁配置之間切換。它也可以同時送出一個按鍵，讓接收端一起切換配置：\\（遊戲自身綁定在反斜線鍵上的俄文配置切換）、Ctrl+Space（Android，需為「Megingiard Virtual Keyboard」設定兩種實體鍵盤配置）或 Alt+Shift（Windows）。長按按鈕則只切換鍵盤上的標示，用於兩者不同步時。</string>
+    <string name="settings_kb_layout_switch_key_none">不送出</string>
 
     <!-- Input method (touchpad + keyboard trackpoint) -->
 

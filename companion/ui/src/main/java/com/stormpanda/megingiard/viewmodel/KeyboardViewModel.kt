@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.stormpanda.megingiard.AppLog
 import com.stormpanda.megingiard.AppStateManager
 import com.stormpanda.megingiard.keyboard.KbLayout
+import com.stormpanda.megingiard.keyboard.KbLayoutSwitchKey
 import com.stormpanda.megingiard.keyboard.KeyDef
 import com.stormpanda.megingiard.keyboard.KeyInjector
 import com.stormpanda.megingiard.keyboard.KeyboardGestureProcessor
@@ -13,6 +14,8 @@ import com.stormpanda.megingiard.keyboard.KeyboardState
 import com.stormpanda.megingiard.keyboard.LinuxKeycodes
 import com.stormpanda.megingiard.keyboard.ModifierState
 import com.stormpanda.megingiard.keyboard.charToKeyMapping
+import com.stormpanda.megingiard.keyboard.keyEvents
+import com.stormpanda.megingiard.keyboard.switchTarget
 import com.stormpanda.megingiard.settings.KeyboardSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +29,7 @@ private const val TAG = "KeyboardViewModel"
  */
 class KeyboardViewModel : ViewModel() {
     val kbLayout: StateFlow<KbLayout> = KeyboardSettings.kbLayout
+    val kbLayoutSwitchKey: StateFlow<KbLayoutSwitchKey> = KeyboardSettings.kbLayoutSwitchKey
     val kbTouchpadEnabled: StateFlow<Boolean> = KeyboardSettings.kbTouchpadEnabled
     val kbAutoOpenOnFocus: StateFlow<Boolean> = KeyboardSettings.kbAutoOpenOnFocus
     val kbAutoHideOnFocusLoss: StateFlow<Boolean> = KeyboardSettings.kbAutoHideOnFocusLoss
@@ -91,6 +95,24 @@ class KeyboardViewModel : ViewModel() {
     fun setKbLayout(value: KbLayout) {
         KeyboardSettings.setKbLayout(value)
         KeyboardState.reset()
+    }
+
+    fun setKbLayoutSwitchKey(value: KbLayoutSwitchKey) = KeyboardSettings.setKbLayoutSwitchKey(value)
+
+    /**
+     * Layout switch button: ЙЦУКЕН from a Latin layout, the last Latin layout from ЙЦУКЕН. With [sendHostKey] it also
+     * sends the chosen [KbLayoutSwitchKey] so the host switches with it; a long press passes false to only relabel
+     * the keys when the host and the keyboard got out of step.
+     */
+    fun switchKbLayout(sendHostKey: Boolean) {
+        val from = kbLayout.value
+        val to = from.switchTarget(KeyboardSettings.kbLatinLayout.value)
+        val hostKey = if (sendHostKey) kbLayoutSwitchKey.value else KbLayoutSwitchKey.NONE
+        AppLog.d(TAG, "switchKbLayout: $from -> $to, host key $hostKey")
+        setKbLayout(to)
+        for ((keycode, isDown) in hostKey.keyEvents()) {
+            if (isDown) KeyInjector.keyDown(keycode) else KeyInjector.keyUp(keycode)
+        }
     }
 
     fun stopAndReset() {

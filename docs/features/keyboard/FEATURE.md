@@ -80,12 +80,20 @@ The Virtual Keyboard feature turns the secondary display into a full hardware ke
 ### FR-K9: Keyboard Settings Toolbar Button & Screen
 
 - Tapping the Settings gear button in `KeyboardBottomToolbar` MUST open `KeyboardSettingsOverlay` on the primary (top) display while the virtual keyboard remains active, visible, and interactive on the secondary (bottom) display.
-- `KeyboardSettingsOverlay` MUST present four settings cards matching Global Settings (under the Input category):
+- `KeyboardSettingsOverlay` MUST present five settings cards matching Global Settings (under the Input category):
   1. **Keyboard Layout:** choice card selecting between **QWERTZ**, **QWERTY**, **AZERTY**, and **ЙЦУКЕН** (labels from `KbLayout.displayName`).
-  2. **Keyboard Touchpad:** toggle enabling or disabling the touchpad area above the keyboard (`kb_touchpad_enabled`).
-  3. **Auto-Open on Text Focus:** toggle enabling or disabling accessibility-driven auto-open (`kb_auto_open_on_focus`).
-  4. **Auto-Hide on Focus Loss:** toggle enabling or disabling automatic dismissal of an auto-opened keyboard when focus leaves a text field or the top-screen app changes (`kb_auto_hide_on_focus_loss`).
-- Switching regional layout updates `KeyboardSettings.kbLayout` and resets `KeyboardState`.
+  2. **Layout button also sends:** choice card selecting the key chord the layout switch button (FR-K9a) sends: **Nothing**, **\\**, **Ctrl+Space**, or **Alt+Shift** (`kb_layout_switch_key`).
+  3. **Keyboard Touchpad:** toggle enabling or disabling the touchpad area above the keyboard (`kb_touchpad_enabled`).
+  4. **Auto-Open on Text Focus:** toggle enabling or disabling accessibility-driven auto-open (`kb_auto_open_on_focus`).
+  5. **Auto-Hide on Focus Loss:** toggle enabling or disabling automatic dismissal of an auto-opened keyboard when focus leaves a text field or the top-screen app changes (`kb_auto_hide_on_focus_loss`).
+- Switching regional layout updates `KeyboardSettings.kbLayout` and resets `KeyboardState`. Choosing a Latin layout also stores it as `KeyboardSettings.kbLatinLayout` (`kb_latin_layout`).
+
+### FR-K9a: Layout Switch Button
+
+- `KeyboardBottomToolbar` MUST show a globe button next to the collapse button, labelled with the current layout's language (`KbLayout.languageTag`: QWERTY `EN`, QWERTZ `DE`, AZERTY `FR`, ЙЦУКЕН `RU`), in every keyboard mode including Full.
+- **Tap** switches the layout with `KbLayout.switchTarget`: ЙЦУКЕН from any Latin layout, and from ЙЦУКЕН back to `kbLatinLayout` (the Latin layout chosen last; `QWERTZ` until one is chosen, or the saved `kb_layout` if it is Latin and no `kb_latin_layout` was saved yet). It then sends the chord of `kbLayoutSwitchKey` (`KbLayoutSwitchKey.keyEvents`: keys pressed in order, released in reverse) so that the receiving side, which turns ЙЦУКЕН key positions into Cyrillic only while its own layout is Russian (FR-K1a), switches together with the keyboard: `\` for a game's own layout toggle on the backslash key, Ctrl+Space for Android's physical keyboard layouts of the Megingiard device, Alt+Shift for Windows. With **Nothing** only the keyboard changes.
+- **Long press** switches the layout without sending the chord, to bring the labels back in step with the receiving side.
+- The mode toggle stays centred: the bar's left (collapse, layout switch) and right (Settings) groups take equal weight.
 - Closing or collapsing the virtual keyboard while `KeyboardSettingsOverlay` is open MUST automatically close the Keyboard Settings overlay.
 
 ### FR-K10: Keyboard-Top Touchpad
@@ -215,6 +223,8 @@ data class KeyDef(
 | Setting                 | DataStore Key               | Default  | Description                                                                   |
 | ----------------------- | --------------------------- | -------- | ----------------------------------------------------------------------------- |
 | Keyboard Layout         | `kb_layout`                 | `QWERTZ` | Regional layout variant (`QWERTZ`, `QWERTY`, `AZERTY`, `JCUKEN`)              |
+| Latin Layout            | `kb_latin_layout`           | `QWERTZ` | Latin layout chosen last; the layout switch button returns to it from ЙЦУКЕН  |
+| Layout Button Sends     | `kb_layout_switch_key`      | `NONE`   | Chord sent with the layout switch (`NONE`, `BACKSLASH`, `CTRL_SPACE`, `ALT_SHIFT`) |
 | Keyboard Touchpad       | `kb_touchpad_enabled`       | `true`   | Show relative touchpad area above the keyboard container                      |
 | Auto-Open on Focus      | `kb_auto_open_on_focus`     | `true`   | Auto-open bottom keyboard when top text field is focused                      |
 | Auto-Hide on Focus Loss | `kb_auto_hide_on_focus_loss`| `true`   | Auto-close an auto-opened keyboard when focus leaves a text field or switches |
@@ -226,18 +236,18 @@ data class KeyDef(
 | **`:companion:ui`** | [KeyboardScreen.kt](../../../companion/ui/src/main/java/com/stormpanda/megingiard/keyboard/KeyboardScreen.kt) | Top-level screen Composable: optional touchpad area, animated keyboard container, and mode crossfade |
 | **`:companion:ui`** | [KeyboardLayoutGrid.kt](../../../companion/ui/src/main/java/com/stormpanda/megingiard/keyboard/KeyboardLayoutGrid.kt) | Multi-touch pointer input router, 4-row / numeric / 6-row grid layout, and `CharPopupOverlay` host |
 | **`:companion:ui`** | [KeyboardTopToolbar.kt](../../../companion/ui/src/main/java/com/stormpanda/megingiard/keyboard/KeyboardTopToolbar.kt) | Ergonomic top toolbar: `ESC`, `TAB`, `CTRL`, `ALT`, macro row toggle, and clipboard action icons |
-| **`:companion:ui`** | [KeyboardBottomToolbar.kt](../../../companion/ui/src/main/java/com/stormpanda/megingiard/keyboard/KeyboardBottomToolbar.kt) | Bottom bar: collapse button, Ergo/Full mode segmented toggle, and Settings button |
+| **`:companion:ui`** | [KeyboardBottomToolbar.kt](../../../companion/ui/src/main/java/com/stormpanda/megingiard/keyboard/KeyboardBottomToolbar.kt) | Bottom bar: collapse button, layout switch button (FR-K9a), Ergo/Full mode segmented toggle, and Settings button |
 | **`:companion:ui`** | [KeyboardMacroQuickRow.kt](../../../companion/ui/src/main/java/com/stormpanda/megingiard/keyboard/KeyboardMacroQuickRow.kt) | Collapsible horizontal chip row for triggering keyboard macros from the active `PadProfile` |
 | **`:companion:ui`** | [KeyboardKeyCap.kt](../../../companion/ui/src/main/java/com/stormpanda/megingiard/keyboard/KeyboardKeyCap.kt) | `KeyCap` and `KeyCapContent` Composables: key styling, icons, stacked full-mode labels, and superscripts |
 | **`:companion:ui`** | [CharPopupOverlay.kt](../../../companion/ui/src/main/java/com/stormpanda/megingiard/keyboard/CharPopupOverlay.kt) | Floating key preview and long-press option selector bubble |
 | **`:companion:ui`** | [KeyboardSettingsOverlay.kt](../../../companion/ui/src/main/java/com/stormpanda/megingiard/keyboard/KeyboardSettingsOverlay.kt) | Top-screen modal settings overlay for layout, keyboard touchpad, and auto-open on text focus |
 | **`:companion:ui`** | [KeyboardDimens.kt](../../../companion/ui/src/main/java/com/stormpanda/megingiard/keyboard/KeyboardDimens.kt) | Shared `KB_*` dimension and shape constants for the keyboard UI package |
-| **`:companion:ui`** | [KeyboardViewModel.kt](../../../companion/ui/src/main/java/com/stormpanda/megingiard/viewmodel/KeyboardViewModel.kt) | ViewModel owning `KeyboardGestureProcessor`, mode/macro-row state, `Ctrl+` shortcuts, and popup injection |
+| **`:companion:ui`** | [KeyboardViewModel.kt](../../../companion/ui/src/main/java/com/stormpanda/megingiard/viewmodel/KeyboardViewModel.kt) | ViewModel owning `KeyboardGestureProcessor`, mode/macro-row state, `Ctrl+` shortcuts, popup injection, and the layout switch (`switchKbLayout`) |
 | **`:companion:domain`** | [KeyboardGestureProcessor.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/keyboard/KeyboardGestureProcessor.kt) | Domain gesture & repeat processor: hit-testing, backspace repeat, modifier holds, popups, and spacebar cursor drag |
 | **`:companion:domain`** | [KeyboardState.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/keyboard/KeyboardState.kt) | Modifier key state machine (`INACTIVE` / `STICKY` / `HELD`) and canonical modifier keycode mapping |
 | **`:companion:domain`** | [KeyInjector.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/keyboard/KeyInjector.kt) | Public facade for `KB_START`, `KB_STOP`, `KD`, and `KU` commands over `PrivdClient` |
 | **`:companion:domain`** | [AutoKeyboardFocusCoordinator.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/keyboard/AutoKeyboardFocusCoordinator.kt) | Accessibility focus state machine for auto-opening/closing the keyboard with manual-dismiss hysteresis |
-| **`:companion:domain`** | [KeyboardSettings.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/settings/KeyboardSettings.kt) | DataStore-backed settings singleton (`kbLayout`, `kbTouchpadEnabled`, `kbAutoOpenOnFocus`) |
+| **`:companion:domain`** | [KeyboardSettings.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/settings/KeyboardSettings.kt) | DataStore-backed settings singleton (`kbLayout`, `kbLatinLayout`, `kbLayoutSwitchKey`, `kbTouchpadEnabled`, `kbAutoOpenOnFocus`) |
 | **`:companion:domain`** | [MouseInjector.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/input/MouseInjector.kt) | Shared facade for relative mouse movements, clicks, and scroll events over `PrivdClient` |
 | **`:shared:core`** | [KeyboardLayout.kt](../../../shared/core/src/main/kotlin/com/stormpanda/megingiard/keyboard/KeyboardLayout.kt) | `KeyDef`, `KeyboardMode`, `KbLayout` (+ `displayName`, `charToKeyMapping`), QWERTZ/QWERTY/AZERTY/ЙЦУКЕН layout builders, `keyboardLayoutFor`, and `resolveDisplayLabel` |
 | **`:shared:core`** | [LinuxKeycodes.kt](../../../shared/core/src/main/kotlin/com/stormpanda/megingiard/keyboard/LinuxKeycodes.kt) | Linux `input-event-codes.h` `KEY_*` constants, `charToKeyMapping` (US) and `russianCharToKeyMapping` (Russian layout) lookup tables |

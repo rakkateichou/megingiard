@@ -161,6 +161,57 @@ enum class KbLayout(
     JCUKEN("ЙЦУКЕН"),
 }
 
+/** True for the layouts that type Latin letters ([KbLayout.JCUKEN] is the only other one). */
+val KbLayout.isLatin: Boolean
+    get() = this != KbLayout.JCUKEN
+
+/** Language code shown on the keyboard's layout switch button: the language each arrangement is used for. */
+val KbLayout.languageTag: String
+    get() =
+        when (this) {
+            KbLayout.QWERTY -> "EN"
+            KbLayout.QWERTZ -> "DE"
+            KbLayout.AZERTY -> "FR"
+            KbLayout.JCUKEN -> "RU"
+        }
+
+/**
+ * The layout the keyboard's layout switch button changes to: [KbLayout.JCUKEN] from any Latin layout, and from
+ * ЙЦУКЕН back to [latinLayout], the Latin layout used last ([KbLayout.QWERTY] if [latinLayout] is not Latin).
+ */
+fun KbLayout.switchTarget(latinLayout: KbLayout): KbLayout =
+    when {
+        isLatin -> KbLayout.JCUKEN
+        latinLayout.isLatin -> latinLayout
+        else -> KbLayout.QWERTY
+    }
+
+/**
+ * Key chord the layout switch button also sends, so that the receiving side changes its own layout together with
+ * the keyboard's labels (ЙЦУКЕН sends key positions, which only become Cyrillic while the host's layout is Russian).
+ * Keys are pressed in [keycodes] order and released in reverse.
+ */
+@Serializable
+enum class KbLayoutSwitchKey(
+    val displayName: String,
+    val keycodes: List<Int>,
+) {
+    /** Only the keyboard's labels change. */
+    NONE("", emptyList()),
+
+    /** A game's own layout toggle bound to the backslash key. */
+    BACKSLASH("\\", listOf(KEY_BACKSLASH)),
+
+    /** Android: next physical keyboard layout of the Megingiard device. */
+    CTRL_SPACE("Ctrl+Space", listOf(KEY_LEFTCTRL, KEY_SPACE)),
+
+    /** Windows: next input language. */
+    ALT_SHIFT("Alt+Shift", listOf(KEY_LEFTALT, KEY_LEFTSHIFT)),
+}
+
+/** Key events (keycode, true = down) that send this chord. */
+fun KbLayoutSwitchKey.keyEvents(): List<Pair<Int, Boolean>> = keycodes.map { it to true } + keycodes.reversed().map { it to false }
+
 /** Resolves [char] to the key that types it on the host layout this keyboard layout targets. */
 fun KbLayout.charToKeyMapping(char: Char): LinuxKeycodes.KeyMapping? =
     when (this) {

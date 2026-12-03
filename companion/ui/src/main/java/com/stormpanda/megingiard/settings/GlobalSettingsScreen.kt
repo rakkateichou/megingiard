@@ -81,6 +81,7 @@ fun GlobalSettingsScreen(
     val excludeFromRecents by SettingsManager.excludeFromRecents.collectAsStateWithLifecycle()
     val gamepadSwapFaceButtons by MacroPadSettings.gamepadSwapFaceButtons.collectAsStateWithLifecycle()
     val kbLayout by KeyboardSettings.kbLayout.collectAsStateWithLifecycle()
+    val kbLayoutSwitchKey by KeyboardSettings.kbLayoutSwitchKey.collectAsStateWithLifecycle()
     val kbTouchpadEnabled by KeyboardSettings.kbTouchpadEnabled.collectAsStateWithLifecycle()
     val kbAutoOpenOnFocus by KeyboardSettings.kbAutoOpenOnFocus.collectAsStateWithLifecycle()
     val kbAutoHideOnFocusLoss by KeyboardSettings.kbAutoHideOnFocusLoss.collectAsStateWithLifecycle()
@@ -280,12 +281,14 @@ fun GlobalSettingsScreen(
                                         deadzoneLeft = deadzoneLeft,
                                         deadzoneRight = deadzoneRight,
                                         kbLayout = kbLayout,
+                                        kbLayoutSwitchKey = kbLayoutSwitchKey,
                                         kbTouchpadEnabled = kbTouchpadEnabled,
                                         kbAutoOpenOnFocus = kbAutoOpenOnFocus,
                                         kbAutoHideOnFocusLoss = kbAutoHideOnFocusLoss,
                                         onGamepadSwapFaceButtonsChange = { MacroPadSettings.setGamepadSwapFaceButtons(it) },
                                         onOpenDeadzones = { subPageStack = listOf(SettingsSubPage.DEADZONES) },
                                         onKbLayoutChange = { KeyboardSettings.setKbLayout(it) },
+                                        onKbLayoutSwitchKeyChange = { KeyboardSettings.setKbLayoutSwitchKey(it) },
                                         onKbTouchpadEnabledChange = { KeyboardSettings.setKbTouchpadEnabled(it) },
                                         onKbAutoOpenOnFocusChange = { KeyboardSettings.setKbAutoOpenOnFocus(it) },
                                         onKbAutoHideOnFocusLossChange = { KeyboardSettings.setKbAutoHideOnFocusLoss(it) },

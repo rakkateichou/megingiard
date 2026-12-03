@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.stormpanda.megingiard.R
 import com.stormpanda.megingiard.keyboard.KbLayout
+import com.stormpanda.megingiard.keyboard.KbLayoutSwitchKey
 import com.stormpanda.megingiard.keyboard.KeyboardSettingsCards
 import com.stormpanda.megingiard.ui.GamepadActionCard
 import com.stormpanda.megingiard.ui.GamepadSectionHeader
@@ -29,12 +30,14 @@ fun InputSettingsTab(
     deadzoneLeft: Float,
     deadzoneRight: Float,
     kbLayout: KbLayout,
+    kbLayoutSwitchKey: KbLayoutSwitchKey,
     kbTouchpadEnabled: Boolean,
     kbAutoOpenOnFocus: Boolean,
     kbAutoHideOnFocusLoss: Boolean,
     onGamepadSwapFaceButtonsChange: (Boolean) -> Unit,
     onOpenDeadzones: () -> Unit,
     onKbLayoutChange: (KbLayout) -> Unit,
+    onKbLayoutSwitchKeyChange: (KbLayoutSwitchKey) -> Unit,
     onKbTouchpadEnabledChange: (Boolean) -> Unit,
     onKbAutoOpenOnFocusChange: (Boolean) -> Unit,
     onKbAutoHideOnFocusLossChange: (Boolean) -> Unit,
@@ -75,10 +78,12 @@ fun InputSettingsTab(
 
     KeyboardSettingsCards(
         kbLayout = kbLayout,
+        kbLayoutSwitchKey = kbLayoutSwitchKey,
         kbTouchpadEnabled = kbTouchpadEnabled,
         kbAutoOpenOnFocus = kbAutoOpenOnFocus,
         kbAutoHideOnFocusLoss = kbAutoHideOnFocusLoss,
         onKbLayoutChange = onKbLayoutChange,
+        onKbLayoutSwitchKeyChange = onKbLayoutSwitchKeyChange,
         onKbTouchpadEnabledChange = onKbTouchpadEnabledChange,
         onKbAutoOpenOnFocusChange = onKbAutoOpenOnFocusChange,
         onKbAutoHideOnFocusLossChange = onKbAutoHideOnFocusLossChange,
