@@ -167,13 +167,13 @@ class KeyboardSettingsTest {
         KeyboardSettings.loadFrom(preferencesOf(KEY_KB_LAYOUT to KbLayout.JCUKEN.name))
         assertEquals(KbLayout.QWERTZ, KeyboardSettings.kbLatinLayout.value)
 
-        // A saved Latin layout wins, and an unknown name is ignored.
+        // A saved Latin layout wins, and an unknown switch key name is ignored.
         KeyboardSettings.resetForTesting()
         KeyboardSettings.loadFrom(
             preferencesOf(
                 KEY_KB_LAYOUT to KbLayout.JCUKEN.name,
                 KEY_KB_LATIN_LAYOUT to KbLayout.QWERTY.name,
-                KEY_KB_LAYOUT_SWITCH_KEY to "NO_SUCH_KEY",
+                KEY_KB_LAYOUT_SWITCH_KEY to "BACKSLASH", // an option that no longer exists
             ),
         )
         assertEquals(KbLayout.QWERTY, KeyboardSettings.kbLatinLayout.value)
@@ -194,14 +194,14 @@ class KeyboardSettingsTest {
             KeyboardSettings.init(testDataStore, testScope)
             assertEquals(KbLayoutSwitchKey.NONE, KeyboardSettings.kbLayoutSwitchKey.value)
 
-            KeyboardSettings.setKbLayoutSwitchKey(KbLayoutSwitchKey.BACKSLASH)
+            KeyboardSettings.setKbLayoutSwitchKey(KbLayoutSwitchKey.ALT_SHIFT)
             testScheduler.advanceUntilIdle()
-            assertEquals(KbLayoutSwitchKey.BACKSLASH, KeyboardSettings.kbLayoutSwitchKey.value)
-            assertEquals(KbLayoutSwitchKey.BACKSLASH.name, testDataStore.data.first()[KEY_KB_LAYOUT_SWITCH_KEY])
+            assertEquals(KbLayoutSwitchKey.ALT_SHIFT, KeyboardSettings.kbLayoutSwitchKey.value)
+            assertEquals(KbLayoutSwitchKey.ALT_SHIFT.name, testDataStore.data.first()[KEY_KB_LAYOUT_SWITCH_KEY])
 
             KeyboardSettings.resetForTesting()
             KeyboardSettings.loadFrom(testDataStore.data.first())
-            assertEquals(KbLayoutSwitchKey.BACKSLASH, KeyboardSettings.kbLayoutSwitchKey.value)
+            assertEquals(KbLayoutSwitchKey.ALT_SHIFT, KeyboardSettings.kbLayoutSwitchKey.value)
             KeyboardSettings.resetForTesting()
         }
 }

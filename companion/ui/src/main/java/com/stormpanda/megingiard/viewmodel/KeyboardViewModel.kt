@@ -100,9 +100,10 @@ class KeyboardViewModel : ViewModel() {
     fun setKbLayoutSwitchKey(value: KbLayoutSwitchKey) = KeyboardSettings.setKbLayoutSwitchKey(value)
 
     /**
-     * Layout switch button: ЙЦУКЕН from a Latin layout, the last Latin layout from ЙЦУКЕН. With [sendHostKey] it also
-     * sends the chosen [KbLayoutSwitchKey] so the host switches with it; a long press passes false to only relabel
-     * the keys when the host and the keyboard got out of step.
+     * Layout switch button: ЙЦУКЕН from a Latin layout, the last Latin layout from ЙЦУКЕН. Android's layout of the
+     * keyboard device follows by itself (KeyInjector). With [sendHostKey] it also sends the chosen [KbLayoutSwitchKey]
+     * for a computer behind the device; a long press passes false to switch without it, for when that computer and
+     * the keyboard got out of step.
      */
     fun switchKbLayout(sendHostKey: Boolean) {
         val from = kbLayout.value

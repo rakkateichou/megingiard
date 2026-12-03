@@ -149,7 +149,7 @@ enum class KeyboardMode { LETTERS, SYMBOLS_1, NUMERIC, FULL }
  *
  * The Latin layouts send the keys that type each character on a US-mapped host. [JCUKEN] is different: like a
  * physical Russian keyboard it sends key positions, and the host must have the Russian layout active to turn them
- * into Cyrillic (Android's physical keyboard layout for the Megingiard device, or the game's own layout switch).
+ * into Cyrillic. On Android, Megingiard sets its keyboard device's layout to match ([androidKeyboardLayout]).
  */
 @Serializable
 enum class KbLayout(
@@ -187,23 +187,26 @@ fun KbLayout.switchTarget(latinLayout: KbLayout): KbLayout =
     }
 
 /**
- * Key chord the layout switch button also sends, so that the receiving side changes its own layout together with
- * the keyboard's labels (ЙЦУКЕН sends key positions, which only become Cyrillic while the host's layout is Russian).
- * Keys are pressed in [keycodes] order and released in reverse.
+ * Android physical keyboard layout (the last part of its descriptor) under which the Megingiard Virtual Keyboard's
+ * keys type this layout's labels: the US layout for the Latin layouts, which send each character's key on a US
+ * keyboard, and the Russian layout for ЙЦУКЕН, which sends the key positions of a Russian keyboard. The daemon makes
+ * it the keyboard device's current layout (`KB_LAYOUT`), so apps get the characters themselves, Cyrillic included.
+ */
+val KbLayout.androidKeyboardLayout: String
+    get() = if (this == KbLayout.JCUKEN) "keyboard_layout_russian" else "keyboard_layout_english_us"
+
+/**
+ * Key chord the layout switch button also sends, for a computer that receives Megingiard's keys through the Android
+ * device (remote desktop, game streaming) and has layouts of its own to switch. Android itself needs none: its layout
+ * of the keyboard follows [androidKeyboardLayout]. Keys are pressed in [keycodes] order and released in reverse.
  */
 @Serializable
 enum class KbLayoutSwitchKey(
     val displayName: String,
     val keycodes: List<Int>,
 ) {
-    /** Only the keyboard's labels change. */
+    /** Only the keyboard and its Android layout change. */
     NONE("", emptyList()),
-
-    /** A game's own layout toggle bound to the backslash key. */
-    BACKSLASH("\\", listOf(KEY_BACKSLASH)),
-
-    /** Android: next physical keyboard layout of the Megingiard device. */
-    CTRL_SPACE("Ctrl+Space", listOf(KEY_LEFTCTRL, KEY_SPACE)),
 
     /** Windows: next input language. */
     ALT_SHIFT("Alt+Shift", listOf(KEY_LEFTALT, KEY_LEFTSHIFT)),

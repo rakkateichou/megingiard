@@ -67,7 +67,7 @@
 #include <dirent.h>
 #include "cmd_parsers.h"
 
-#define PRIVD_VERSION 25
+#define PRIVD_VERSION 26
 
 static int g_port_start = 51234;
 #define SCAN_MAX 32
@@ -135,6 +135,17 @@ static volatile pid_t g_mirror_pid = -1;
 static char g_mirror_socket[64] = {0};
 static const char *g_dex_file_path = NULL;
 #define DIRECT_MIRROR_MAIN_CLASS "com.stormpanda.megingiard.mirrorserver.DirectMirrorServer"
+
+/* Android keyboard layout of the virtual keyboard (KB_LAYOUT <name>), set by a helper from the mirror DEX. */
+#define VIRTUAL_KEYBOARD_NAME "Megingiard Virtual Keyboard"
+#define KB_LAYOUT_MAIN_CLASS "com.stormpanda.megingiard.mirrorserver.KeyboardLayoutSwitcher"
+#define KB_LAYOUT_TIMEOUT_STEPS 100 /* x 100 ms: the helper waits up to 3 s for a new keyboard */
+#define CHILD_CLOSE_FD_LIMIT 1024
+static pthread_mutex_t g_kb_layout_mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t g_kb_layout_cond = PTHREAD_COND_INITIALIZER;
+static char g_kb_layout_wanted[KB_LAYOUT_NAME_MAX]; /* the layout asked for last */
+static char g_kb_layout_done[KB_LAYOUT_NAME_MAX];   /* the worker's last run was for this one */
+static int g_kb_layout_worker_started = 0;
 
 static int discover_gamepad_into(char *out_path, size_t out_path_size, GamepadAxisMap *out_axes);
 static void drain_evdev_fd(int fd);
@@ -451,7 +462,7 @@ static int init_virtual_keyboard(void) {
         ioctl(fd, UI_SET_KEYBIT, i);
     }
 
-    if (setup_uinput_device(fd, BUS_VIRTUAL, 0x1234, 0x5678, "Megingiard Virtual Keyboard") < 0) {
+    if (setup_uinput_device(fd, BUS_VIRTUAL, 0x1234, 0x5678, VIRTUAL_KEYBOARD_NAME) < 0) {
         close(fd);
         return -1;
     }
@@ -941,6 +952,106 @@ static void stop_mirror_child(void) {
     waitpid(g_mirror_pid, &status, 0);
     g_mirror_pid = -1;
     g_mirror_socket[0] = '\0';
+}
+
+/*
+ * Runs KeyboardLayoutSwitcher (mirror DEX) through app_process to make `layout` the Android keyboard layout of the
+ * virtual keyboard, and waits for it. Returns its exit status (0 = set), or -1 if it could not run or timed out.
+ * The environment, with CLASSPATH, is built before fork() so that the child only calls async-signal-safe functions.
+ */
+static int run_kb_layout_switcher(const char *layout) {
+    extern char **environ;
+    if (g_dex_file_path == NULL || g_dex_file_path[0] == '\0' || access(g_dex_file_path, R_OK) != 0) {
+        fprintf(stderr, "privd: keyboard layout: mirror DEX unavailable\n");
+        return -1;
+    }
+    size_t env_count = 0;
+    while (environ[env_count] != NULL) env_count++;
+    char **envp = (char **)calloc(env_count + 2, sizeof(char *));
+    char *classpath = (char *)malloc(strlen("CLASSPATH=") + strlen(g_dex_file_path) + 1);
+    if (envp == NULL || classpath == NULL) {
+        free(envp);
+        free(classpath);
+        return -1;
+    }
+    strcpy(classpath, "CLASSPATH=");
+    strcat(classpath, g_dex_file_path);
+    size_t n = 0;
+    for (size_t i = 0; i < env_count; i++) {
+        if (strncmp(environ[i], "CLASSPATH=", 10) != 0) envp[n++] = environ[i];
+    }
+    envp[n++] = classpath;
+    envp[n] = NULL;
+    char *const argv[] = {
+        (char *)"app_process",
+        (char *)"/data/local/tmp",
+        (char *)KB_LAYOUT_MAIN_CLASS,
+        (char *)VIRTUAL_KEYBOARD_NAME,
+        (char *)layout,
+        NULL
+    };
+
+    pid_t pid = fork();
+    if (pid == 0) {
+        for (int fd = STDERR_FILENO + 1; fd < CHILD_CLOSE_FD_LIMIT; fd++) close(fd);
+        execve("/system/bin/app_process", argv, envp);
+        _exit(127);
+    }
+    free(envp);
+    free(classpath);
+    if (pid < 0) return -1;
+
+    int status = 0;
+    struct timespec ts = { .tv_sec = 0, .tv_nsec = 100 * 1000 * 1000 };
+    for (int i = 0; i < KB_LAYOUT_TIMEOUT_STEPS; i++) {
+        pid_t r = waitpid(pid, &status, WNOHANG);
+        if (r == pid) return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+        if (r < 0) return -1;
+        nanosleep(&ts, NULL);
+    }
+    kill(pid, SIGKILL);
+    waitpid(pid, &status, 0);
+    return -1;
+}
+
+/* Runs the switcher for the layout asked last, one run at a time, so quick switches end on the right layout. */
+static void *kb_layout_worker(void *unused) {
+    (void)unused;
+    char layout[KB_LAYOUT_NAME_MAX];
+    pthread_mutex_lock(&g_kb_layout_mutex);
+    for (;;) {
+        while (strcmp(g_kb_layout_wanted, g_kb_layout_done) == 0) {
+            pthread_cond_wait(&g_kb_layout_cond, &g_kb_layout_mutex);
+        }
+        snprintf(layout, sizeof(layout), "%s", g_kb_layout_wanted);
+        snprintf(g_kb_layout_done, sizeof(g_kb_layout_done), "%s", layout);
+        pthread_mutex_unlock(&g_kb_layout_mutex);
+        int rc = run_kb_layout_switcher(layout);
+        fprintf(stderr, "privd: keyboard layout %s: %s (%d)\n", layout, rc == 0 ? "set" : "failed", rc);
+        pthread_mutex_lock(&g_kb_layout_mutex);
+    }
+    return NULL;
+}
+
+/*
+ * KB_LAYOUT <name>: asks the worker to set the virtual keyboard's Android layout. A repeat of the same layout runs
+ * again, since the keyboard may have been re-created or its layout changed in Settings since the last run.
+ */
+static void request_kb_layout(const char *layout) {
+    pthread_mutex_lock(&g_kb_layout_mutex);
+    snprintf(g_kb_layout_wanted, sizeof(g_kb_layout_wanted), "%s", layout);
+    g_kb_layout_done[0] = '\0';
+    if (!g_kb_layout_worker_started) {
+        pthread_t thread;
+        if (pthread_create(&thread, NULL, kb_layout_worker, NULL) == 0) {
+            pthread_detach(thread);
+            g_kb_layout_worker_started = 1;
+        } else {
+            fprintf(stderr, "privd: keyboard layout worker failed to start errno=%d\n", errno);
+        }
+    }
+    pthread_cond_signal(&g_kb_layout_cond);
+    pthread_mutex_unlock(&g_kb_layout_mutex);
 }
 
 /* =========================================================================
@@ -1794,6 +1905,14 @@ static int serve_client(int client_fd) {
                 } else {
                     fprintf(stderr, "privd: virtual keyboard registered\n");
                 }
+            }
+            continue;
+        }
+        if (strncmp(line, "KB_LAYOUT ", 10) == 0) {
+            if (is_kb_layout_name(line + 10)) {
+                request_kb_layout(line + 10);
+            } else {
+                fprintf(stderr, "privd: KB_LAYOUT: bad layout name\n");
             }
             continue;
         }

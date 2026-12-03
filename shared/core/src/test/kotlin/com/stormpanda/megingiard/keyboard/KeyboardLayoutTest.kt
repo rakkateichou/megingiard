@@ -279,21 +279,19 @@ class KeyboardLayoutTest {
     }
 
     @Test
+    fun `Android layout is Russian for JCUKEN and US English for the Latin layouts`() {
+        assertEquals("keyboard_layout_russian", KbLayout.JCUKEN.androidKeyboardLayout)
+        for (layout in KbLayout.entries.filter { it.isLatin }) {
+            assertEquals("keyboard_layout_english_us", layout.androidKeyboardLayout)
+        }
+        for (layout in KbLayout.entries) {
+            assertTrue(layout.androidKeyboardLayout.matches(Regex("[A-Za-z0-9_]+")))
+        }
+    }
+
+    @Test
     fun `layout switch keys press in order and release in reverse`() {
         assertEquals(emptyList<Pair<Int, Boolean>>(), KbLayoutSwitchKey.NONE.keyEvents())
-        assertEquals(
-            listOf(LinuxKeycodes.KEY_BACKSLASH to true, LinuxKeycodes.KEY_BACKSLASH to false),
-            KbLayoutSwitchKey.BACKSLASH.keyEvents(),
-        )
-        assertEquals(
-            listOf(
-                LinuxKeycodes.KEY_LEFTCTRL to true,
-                LinuxKeycodes.KEY_SPACE to true,
-                LinuxKeycodes.KEY_SPACE to false,
-                LinuxKeycodes.KEY_LEFTCTRL to false,
-            ),
-            KbLayoutSwitchKey.CTRL_SPACE.keyEvents(),
-        )
         assertEquals(
             listOf(
                 LinuxKeycodes.KEY_LEFTALT to true,

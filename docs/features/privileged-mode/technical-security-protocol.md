@@ -91,6 +91,7 @@ the existing protocol.
 | App → D | `J2 <axisX> <valX> <axisY> <valY>\n` | Atomic dual-axis analog stick deflection + single `SYN_REPORT` in one batched `write()` syscall |
 | App → D | `KB_START\n` | Dynamically create virtual uinput keyboard device |
 | App → D | `KB_STOP\n` | Destroy virtual uinput keyboard device |
+| App → D | `KB_LAYOUT <name>\n` | Make Android keyboard layout `<name>` (`[A-Za-z0-9_]{1,63}`, e.g. `keyboard_layout_russian`) the virtual keyboard's current one: `KeyboardLayoutSwitcher` from the mirror DEX through `app_process`, on a worker thread |
 | App → D | `KD <keycode>\n` | Virtual keyboard key DOWN (Linux `KEY_*` range 1..255) |
 | App → D | `KU <keycode>\n` | Virtual keyboard key UP |
 | App → D | `MM <dx> <dy>\n` | Move relative mouse pointer |

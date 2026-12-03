@@ -63,7 +63,7 @@
     <string name="settings_kb_auto_hide_on_focus_loss">失去焦點時自動隱藏</string>
     <string name="settings_kb_auto_hide_on_focus_loss_desc">當頂部螢幕離開文字輸入框或切換應用程式時，自動收起自動開啟的虛擬鍵盤</string>
     <string name="settings_kb_layout_switch_key">配置按鈕同時送出</string>
-    <string name="settings_kb_layout_switch_key_desc">鍵盤底部的地球按鈕可在 ЙЦУКЕН 與上次使用的拉丁配置之間切換。它也可以同時送出一個按鍵，讓接收端一起切換配置：\\（遊戲自身綁定在反斜線鍵上的俄文配置切換）、Ctrl+Space（Android，需為「Megingiard Virtual Keyboard」設定兩種實體鍵盤配置）或 Alt+Shift（Windows）。長按按鈕則只切換鍵盤上的標示，用於兩者不同步時。</string>
+    <string name="settings_kb_layout_switch_key_desc">鍵盤底部的地球按鈕可在 ЙЦУКЕН 與上次使用的拉丁配置之間切換，Android 也會一併切換「Megingiard Virtual Keyboard」的配置，讓應用程式收到真正的俄文字母。若有 Windows 電腦透過本裝置接收按鍵（遠端桌面、遊戲串流），按鈕也可以同時送出 Alt+Shift。長按按鈕則只切換、不送出，用於電腦與鍵盤不同步時。</string>
     <string name="settings_kb_layout_switch_key_none">不送出</string>
 
     <!-- Input method (touchpad + keyboard trackpoint) -->
@@ -869,7 +869,7 @@ Open Settings to create a layout.</string>
     <string name="help_settings_log_level_desc">正常遊戲時請保持在 Warn 或 Info。僅在重現問題以收集詳細日誌以供錯誤報告時才設定為 Debug 或 Verbose。</string>
     <string name="help_settings_save_log_desc">匯出最新的系統日誌。在遇到錯誤或當機後立即產生此日誌，並將其附加到 GitHub 議題或開發者報告中。</string>
     <!-- Keyboard settings help -->
-    <string name="help_keyboard_settings_layout_desc">選擇您偏好的字母排列 (QWERTY、QWERTZ、AZERTY 或 ЙЦУКЕН)。QWERTY、QWERTZ 與 AZERTY 僅影響字母 (ABC) 鍵盤配置模式，其數字與符號配置層皆相同。ЙЦУКЕН 用於輸入俄文：它如同實體俄文鍵盤一樣傳送按鍵位置，因此接收端必須啟用俄文配置 (為實體鍵盤「Megingiard Virtual Keyboard」選擇 Android 俄文配置，或使用遊戲本身的配置切換)。其符號與數字配置層僅提供俄文配置可輸入的字元。</string>
+    <string name="help_keyboard_settings_layout_desc">選擇您偏好的字母排列 (QWERTY、QWERTZ、AZERTY 或 ЙЦУКЕН)。QWERTY、QWERTZ 與 AZERTY 僅影響字母 (ABC) 鍵盤配置模式，其數字與符號配置層皆相同。ЙЦУКЕН 用於輸入俄文：它如同實體俄文鍵盤一樣傳送按鍵位置，選用時 Megingiard 會將「Megingiard Virtual Keyboard」的 Android 配置設為俄文 (其他配置則為英文 (美國))，讓應用程式收到西里爾字母。其符號與數字配置層僅提供俄文配置可輸入的字元。</string>
 
     <!-- Quick Menu help -->
     <string name="help_quickmenu_title">快速選單 — 說明</string>

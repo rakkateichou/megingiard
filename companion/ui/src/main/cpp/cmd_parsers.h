@@ -26,6 +26,25 @@ static inline int is_excluded_touch_device_name(const char* devname) {
     return 0;
 }
 
+#define KB_LAYOUT_NAME_MAX 64
+
+/**
+ * Returns 1 if `name` can be the argument of KB_LAYOUT: the last part of an Android keyboard layout descriptor
+ * (e.g. "keyboard_layout_russian"), 1 to KB_LAYOUT_NAME_MAX - 1 letters, digits and underscores. It is passed on to
+ * app_process as an argument, so nothing else is let through.
+ */
+static inline int is_kb_layout_name(const char* name) {
+    if (!name) return 0;
+    size_t len = strlen(name);
+    if (len == 0 || len >= KB_LAYOUT_NAME_MAX) return 0;
+    for (size_t i = 0; i < len; i++) {
+        char c = name[i];
+        int ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+        if (!ok) return 0;
+    }
+    return 1;
+}
+
 /**
  * Returns 1 if an evdev device name matches an exact hardware-verified primary
  * touchscreen driver name ("fts_ts" on AYN Thor and Retroid Pocket Duo), used

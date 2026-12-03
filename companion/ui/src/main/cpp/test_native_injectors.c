@@ -720,8 +720,31 @@ static void test_dumpsys_input_primary_touch_resolution(void) {
     printf("PASS\n");
 }
 
+static void test_kb_layout_name_validation(void) {
+    printf("[TEST] KB_LAYOUT layout name validation... ");
+    assert(is_kb_layout_name("keyboard_layout_russian") == 1);
+    assert(is_kb_layout_name("keyboard_layout_english_us") == 1);
+    assert(is_kb_layout_name("Layout2") == 1);
+    assert(is_kb_layout_name("") == 0);
+    assert(is_kb_layout_name(NULL) == 0);
+    assert(is_kb_layout_name("keyboard_layout_russian x") == 0);
+    assert(is_kb_layout_name("../keyboard_layout") == 0);
+    assert(is_kb_layout_name("a/b") == 0);
+    assert(is_kb_layout_name("$(reboot)") == 0);
+    char longest[KB_LAYOUT_NAME_MAX];
+    memset(longest, 'a', sizeof(longest) - 1);
+    longest[sizeof(longest) - 1] = '\0';
+    assert(is_kb_layout_name(longest) == 1);
+    char too_long[KB_LAYOUT_NAME_MAX + 1];
+    memset(too_long, 'a', sizeof(too_long) - 1);
+    too_long[sizeof(too_long) - 1] = '\0';
+    assert(is_kb_layout_name(too_long) == 0);
+    printf("PASS\n");
+}
+
 int main(void) {
     printf("=== Megingiard Native C Unit Tests ===\n");
+    test_kb_layout_name_validation();
     test_input_event_struct_size();
     test_key_protocol_parsing();
     test_mouse_protocol_parsing();

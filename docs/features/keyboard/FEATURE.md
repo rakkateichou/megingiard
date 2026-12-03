@@ -20,10 +20,11 @@ The Virtual Keyboard feature turns the secondary display into a full hardware ke
 
 - The secondary display MUST show a **virtual keyboard (inspired by Gboard)** anchored to the bottom.
 - The layout MUST support **QWERTZ**, **QWERTY**, **AZERTY**, and Russian **ЙЦУКЕН** (`KbLayout.JCUKEN`) regional variants, selectable via the Keyboard Settings overlay or Global Settings.
-- **ЙЦУКЕН (FR-K1a):** unlike the Latin variants, which send the key that types each character on a US-mapped host, ЙЦУКЕН behaves like a physical Russian keyboard: every key sends the key position that types its label on the standard Russian layout (Windows "Russian", Android `keyboard_layout_russian.kcm` base/Shift levels). The receiving side must have the Russian layout active — the Android physical keyboard layout of the "Megingiard Virtual Keyboard" device, or the top-screen game's own layout switch. uinput carries key positions only, so Megingiard cannot produce Cyrillic on a host that has a Latin layout active.
+- **ЙЦУКЕН (FR-K1a):** unlike the Latin variants, which send the key that types each character on a US-mapped host, ЙЦУКЕН behaves like a physical Russian keyboard: every key sends the key position that types its label on the standard Russian layout (Windows "Russian", Android `keyboard_layout_russian.kcm` base/Shift levels). The receiving side must have the Russian layout active. uinput carries key positions only, so Megingiard cannot produce Cyrillic on a host that has a Latin layout active.
   - Ergonomic letters page: 11 / 11 / 9 letter keys (`й…х`, `ф…э`, `я…ю`); `ё` is the first long-press option of `е`, `ъ` the long-press option of `х` and `ь`; digits `1–0` sit on `й…з`, Russian-typable symbols on the other keys.
   - Symbols and numeric pages and the `,` / `.` keys are Russian-layout specific (`.` = `KEY_SLASH`, `,` = Shift+`KEY_SLASH`, `/` = Shift+`KEY_BACKSLASH`, `"` `№` `;` `:` `?` on Shift+2/3/4/6/7) and offer only characters the Russian layout can type (no `@ # $ ^ & [ ] { } < > ' ~ |` or backquote). The `ABC` switcher reads `АБВ`.
   - Compact full page: standard Russian 6-row layout (`ё` on `KEY_GRAVE`, `х ъ ж э б ю` on the bracket/semicolon/apostrophe/comma/period keys, `.`/`,` on `KEY_SLASH`, `\`/`/` on `KEY_BACKSLASH`).
+- **Android layout sync (FR-K1b):** while `KeyInjector` runs, Megingiard MUST keep the Android physical keyboard layout of the "Megingiard Virtual Keyboard" device in step with `kbLayout`, so that apps get the characters the keys show, Cyrillic included: `KbLayout.androidKeyboardLayout` is `keyboard_layout_russian` for ЙЦУКЕН and `keyboard_layout_english_us` for the Latin layouts. `KeyInjector` sends `KB_LAYOUT <name>` after every `KB_START` (the device is re-created on each resume) and on every `kbLayout` change. The daemon runs `KeyboardLayoutSwitcher` from the mirror DEX through `app_process` under the shell UID (which holds `SET_KEYBOARD_LAYOUT`) on a worker thread, one run at a time and always for the layout asked last; it waits up to 3 s for the device to appear, adds the layout to the device if needed and makes it the current one (Android 13 `IInputManager` calls; Android keeps it per device descriptor). Nothing is typed into the focused app, unlike a layout switch key (Android 13 handles Ctrl+Space only when the app leaves the key unhandled, so a game would get it instead).
 - In ergonomic modes, the keyboard features a **4-row key layout** alongside two horizontal toolbars (`KeyboardTopToolbar` above the keys and `KeyboardBottomToolbar` below the keys).
 - The keyboard MUST support dynamic layout sub-modes (`KeyboardMode`):
   - **LETTERS (`KeyboardMode.LETTERS`):** standard 4-row alphabetic keys, with superscript digits/symbols visible on keys that provide long-press popup options.
@@ -82,7 +83,7 @@ The Virtual Keyboard feature turns the secondary display into a full hardware ke
 - Tapping the Settings gear button in `KeyboardBottomToolbar` MUST open `KeyboardSettingsOverlay` on the primary (top) display while the virtual keyboard remains active, visible, and interactive on the secondary (bottom) display.
 - `KeyboardSettingsOverlay` MUST present five settings cards matching Global Settings (under the Input category):
   1. **Keyboard Layout:** choice card selecting between **QWERTZ**, **QWERTY**, **AZERTY**, and **ЙЦУКЕН** (labels from `KbLayout.displayName`).
-  2. **Layout button also sends:** choice card selecting the key chord the layout switch button (FR-K9a) sends: **Nothing**, **\\**, **Ctrl+Space**, or **Alt+Shift** (`kb_layout_switch_key`).
+  2. **Layout button also sends:** choice card selecting the key chord the layout switch button (FR-K9a) sends for a computer behind the device: **Nothing** or **Alt+Shift** (`kb_layout_switch_key`).
   3. **Keyboard Touchpad:** toggle enabling or disabling the touchpad area above the keyboard (`kb_touchpad_enabled`).
   4. **Auto-Open on Text Focus:** toggle enabling or disabling accessibility-driven auto-open (`kb_auto_open_on_focus`).
   5. **Auto-Hide on Focus Loss:** toggle enabling or disabling automatic dismissal of an auto-opened keyboard when focus leaves a text field or the top-screen app changes (`kb_auto_hide_on_focus_loss`).
@@ -91,8 +92,8 @@ The Virtual Keyboard feature turns the secondary display into a full hardware ke
 ### FR-K9a: Layout Switch Button
 
 - `KeyboardBottomToolbar` MUST show a globe button next to the collapse button, labelled with the current layout's language (`KbLayout.languageTag`: QWERTY `EN`, QWERTZ `DE`, AZERTY `FR`, ЙЦУКЕН `RU`), in every keyboard mode including Full.
-- **Tap** switches the layout with `KbLayout.switchTarget`: ЙЦУКЕН from any Latin layout, and from ЙЦУКЕН back to `kbLatinLayout` (the Latin layout chosen last; `QWERTZ` until one is chosen, or the saved `kb_layout` if it is Latin and no `kb_latin_layout` was saved yet). It then sends the chord of `kbLayoutSwitchKey` (`KbLayoutSwitchKey.keyEvents`: keys pressed in order, released in reverse) so that the receiving side, which turns ЙЦУКЕН key positions into Cyrillic only while its own layout is Russian (FR-K1a), switches together with the keyboard: `\` for a game's own layout toggle on the backslash key, Ctrl+Space for Android's physical keyboard layouts of the Megingiard device, Alt+Shift for Windows. With **Nothing** only the keyboard changes.
-- **Long press** switches the layout without sending the chord, to bring the labels back in step with the receiving side.
+- **Tap** switches the layout with `KbLayout.switchTarget`: ЙЦУКЕН from any Latin layout, and from ЙЦУКЕН back to `kbLatinLayout` (the Latin layout chosen last; `QWERTZ` until one is chosen, or the saved `kb_layout` if it is Latin and no `kb_latin_layout` was saved yet). Android's layout of the keyboard device follows by itself (FR-K1b). It then sends the chord of `kbLayoutSwitchKey` (`KbLayoutSwitchKey.keyEvents`: keys pressed in order, released in reverse) for a computer that gets the keys through the device (remote desktop, game streaming) and has layouts of its own: Alt+Shift for Windows. With **Nothing** (the default) no key is sent.
+- **Long press** switches the layout without sending the chord, to bring the keyboard back in step with such a computer.
 - The mode toggle stays centred: the bar's left (collapse, layout switch) and right (Settings) groups take equal weight.
 - Closing or collapsing the virtual keyboard while `KeyboardSettingsOverlay` is open MUST automatically close the Keyboard Settings overlay.
 
@@ -150,7 +151,7 @@ KeyboardState            ← modifier state machine (INACTIVE / STICKY / HELD) +
       │
       ▼
 KeyInjector              ← public facade: start(), stop(), keyDown(keycode), keyUp(keycode)
-      │  "KB_START\n", "KB_STOP\n", "KD <keycode>\n", "KU <keycode>\n"
+      │  "KB_START\n", "KB_STOP\n", "KB_LAYOUT <name>\n", "KD <keycode>\n", "KU <keycode>\n"
       ▼
 PrivdClient              ← Megingiard System Service Unix domain socket client
       │
@@ -169,6 +170,7 @@ Virtual keyboard lifecycle and keystroke events route through the privileged `me
 | -------------- | ---------------- | -------------------------------------------------- |
 | KEYBOARD START | `KB_START\n`     | Create the `/dev/uinput` virtual keyboard device   |
 | KEYBOARD STOP  | `KB_STOP\n`      | Destroy the `/dev/uinput` virtual keyboard device  |
+| KEYBOARD LAYOUT | `KB_LAYOUT <name>\n` | Make Android keyboard layout `<name>` (`keyboard_layout_*`, letters/digits/`_` only) the device's current one (FR-K1b) |
 | KEY DOWN       | `KD <keycode>\n` | Press key with Linux `<keycode>`                   |
 | KEY UP         | `KU <keycode>\n` | Release key with Linux `<keycode>`                 |
 
@@ -224,7 +226,7 @@ data class KeyDef(
 | ----------------------- | --------------------------- | -------- | ----------------------------------------------------------------------------- |
 | Keyboard Layout         | `kb_layout`                 | `QWERTZ` | Regional layout variant (`QWERTZ`, `QWERTY`, `AZERTY`, `JCUKEN`)              |
 | Latin Layout            | `kb_latin_layout`           | `QWERTZ` | Latin layout chosen last; the layout switch button returns to it from ЙЦУКЕН  |
-| Layout Button Sends     | `kb_layout_switch_key`      | `NONE`   | Chord sent with the layout switch (`NONE`, `BACKSLASH`, `CTRL_SPACE`, `ALT_SHIFT`) |
+| Layout Button Sends     | `kb_layout_switch_key`      | `NONE`   | Chord sent with the layout switch (`NONE`, `ALT_SHIFT`); removed values load as `NONE` |
 | Keyboard Touchpad       | `kb_touchpad_enabled`       | `true`   | Show relative touchpad area above the keyboard container                      |
 | Auto-Open on Focus      | `kb_auto_open_on_focus`     | `true`   | Auto-open bottom keyboard when top text field is focused                      |
 | Auto-Hide on Focus Loss | `kb_auto_hide_on_focus_loss`| `true`   | Auto-close an auto-opened keyboard when focus leaves a text field or switches |
@@ -245,7 +247,7 @@ data class KeyDef(
 | **`:companion:ui`** | [KeyboardViewModel.kt](../../../companion/ui/src/main/java/com/stormpanda/megingiard/viewmodel/KeyboardViewModel.kt) | ViewModel owning `KeyboardGestureProcessor`, mode/macro-row state, `Ctrl+` shortcuts, popup injection, and the layout switch (`switchKbLayout`) |
 | **`:companion:domain`** | [KeyboardGestureProcessor.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/keyboard/KeyboardGestureProcessor.kt) | Domain gesture & repeat processor: hit-testing, backspace repeat, modifier holds, popups, and spacebar cursor drag |
 | **`:companion:domain`** | [KeyboardState.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/keyboard/KeyboardState.kt) | Modifier key state machine (`INACTIVE` / `STICKY` / `HELD`) and canonical modifier keycode mapping |
-| **`:companion:domain`** | [KeyInjector.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/keyboard/KeyInjector.kt) | Public facade for `KB_START`, `KB_STOP`, `KD`, and `KU` commands over `PrivdClient` |
+| **`:companion:domain`** | [KeyInjector.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/keyboard/KeyInjector.kt) | Public facade for `KB_START`, `KB_STOP`, `KB_LAYOUT`, `KD`, and `KU` commands over `PrivdClient`; keeps the Android layout in step with `kbLayout` (FR-K1b) |
 | **`:companion:domain`** | [AutoKeyboardFocusCoordinator.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/keyboard/AutoKeyboardFocusCoordinator.kt) | Accessibility focus state machine for auto-opening/closing the keyboard with manual-dismiss hysteresis |
 | **`:companion:domain`** | [KeyboardSettings.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/settings/KeyboardSettings.kt) | DataStore-backed settings singleton (`kbLayout`, `kbLatinLayout`, `kbLayoutSwitchKey`, `kbTouchpadEnabled`, `kbAutoOpenOnFocus`) |
 | **`:companion:domain`** | [MouseInjector.kt](../../../companion/domain/src/main/java/com/stormpanda/megingiard/input/MouseInjector.kt) | Shared facade for relative mouse movements, clicks, and scroll events over `PrivdClient` |
