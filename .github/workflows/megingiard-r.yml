@@ -1,0 +1,159 @@
+name: Megingiard r
+
+# Builds Megingiard r: this fork's commits (branch megingiard-r) rebased onto upstream Megingiard, signed with the
+# fork's key and published as a GitHub release, which Obtainium installs. See FORK.md.
+#   schedule, manual run, push to megingiard-r: release when upstream or megingiard-r changed since the last release
+#   pull request to megingiard-r: build check only (no rebase, no release)
+# The rebase only happens inside the run: the branch itself is never rewritten.
+# Repository variable UPSTREAM_CHANNEL: "main" (the default) follows upstream's main branch, "release" its newest
+# release.
+
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build and release even when nothing changed
+        type: boolean
+        default: false
+  push:
+    branches: [megingiard-r]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+    branches: [megingiard-r]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: megingiard-r-${{ github.event_name == 'pull_request' && github.ref || 'release' }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: stormpanda/megingiard
+  # The fork's signing certificate: a release signed with anything else could not update the installed app.
+  CERT_SHA256: 123409d4d576432c7b9e47f9b4ce54e60828d09c4403fe746cf72e129ba1cd60
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decide whether to release
+        id: plan
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ vars.UPSTREAM_CHANNEL || 'main' }}
+          FORCE: ${{ inputs.force || false }}
+        run: |
+          set -euo pipefail
+          if [ "$CHANNEL" = release ]; then
+            ref=$(gh release list -R "$UPSTREAM" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName -q '.[0].tagName')
+            [ -n "$ref" ] || { echo "no upstream release found"; exit 1; }
+            git fetch --no-tags "https://github.com/$UPSTREAM.git" "+refs/tags/$ref:refs/remotes/upstream/base"
+          else
+            ref=main
+            git fetch --no-tags "https://github.com/$UPSTREAM.git" "+refs/heads/main:refs/remotes/upstream/base"
+          fi
+          key="$(git rev-parse upstream/base)@$(git rev-parse HEAD)"
+          last=$(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --limit 1 --json tagName -q '.[0].tagName // ""')
+          last_key=""
+          [ -n "$last" ] && last_key=$(gh release view "$last" -R "$GITHUB_REPOSITORY" --json body -q .body | sed -n 's/^build-key: //p')
+          count=$(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --limit 1000 --json tagName -q length)
+          echo "upstream $ref, this build $key, last release $last ($last_key)"
+          if [ "$key" = "$last_key" ] && [ "$FORCE" != true ]; then
+            echo "Nothing new since $last."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+          { echo "ref=$ref"; echo "key=$key"; echo "number=$((count + 1))"; } >> "$GITHUB_OUTPUT"
+
+      - name: Rebase onto upstream ${{ steps.plan.outputs.ref }}
+        if: steps.plan.outputs.release == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "Megingiard r CI"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # A conflict stops the run here; the fork's commits then need rebasing by hand.
+          git rebase upstream/base
+          git log --format='%s (%h)' upstream/base..HEAD > fork-commits.txt
+          cat fork-commits.txt
+
+      - name: Set up Java 21
+        if: github.event_name == 'pull_request' || steps.plan.outputs.release == 'true'
+        uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: temurin
+
+      - name: Set up Gradle
+        if: github.event_name == 'pull_request' || steps.plan.outputs.release == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Configure the signing key
+        if: github.event_name == 'pull_request' || steps.plan.outputs.release == 'true'
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+          KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
+          KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
+          KEYSTORE_STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [ -n "$KEYSTORE" ] || { echo "the KEYSTORE secret is missing"; exit 1; }
+          echo "$KEYSTORE" | base64 --decode > megingiard.jks
+          {
+            echo "megingiard.keystore.alias=$KEYSTORE_KEY_ALIAS"
+            echo "megingiard.keystore.password=$KEYSTORE_STORE_PASSWORD"
+            echo "megingiard.keystore.key.password=$KEYSTORE_KEY_PASSWORD"
+            echo "megingiard.signing.sha256=${CERT_SHA256^^}"
+          } > local.properties
+
+      - name: Build
+        if: github.event_name == 'pull_request' || steps.plan.outputs.release == 'true'
+        env:
+          NUMBER: ${{ steps.plan.outputs.number }}
+        run: |
+          set -euo pipefail
+          build=()
+          [ -n "${NUMBER:-}" ] && build=("-PrBuild=$NUMBER")
+          ./gradlew "${build[@]}" :companion:ui:assembleRelease
+          ./gradlew --stop
+
+      - name: Check the signature
+        if: github.event_name == 'pull_request' || steps.plan.outputs.release == 'true'
+        run: |
+          set -euo pipefail
+          apk=$(ls companion/ui/build/outputs/apk/release/*.apk)
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$apksigner" verify --print-certs "$apk" | tee certs.txt
+          grep -q "SHA-256 digest: $CERT_SHA256" certs.txt || { echo "the APK is not signed with the fork's key"; exit 1; }
+
+      - name: Publish the release
+        if: steps.plan.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ steps.plan.outputs.ref }}
+          KEY: ${{ steps.plan.outputs.key }}
+        run: |
+          set -euo pipefail
+          dir=companion/ui/build/outputs/apk/release
+          version=$(jq -r '.elements[0].versionName' "$dir/output-metadata.json")
+          cp "$dir"/*.apk "Megingiard-r-$version.apk"
+          {
+            echo "Upstream Megingiard ($REF at $(git rev-parse --short upstream/base)) with this fork's changes:"
+            echo
+            sed 's/^/- /' fork-commits.txt
+            echo
+            echo "Built from megingiard-r at $GITHUB_SHA, rebased onto upstream during the build."
+            echo
+            echo "build-key: $KEY"
+          } > notes.md
+          gh release create "$version" "Megingiard-r-$version.apk" -R "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Megingiard r $version" --notes-file notes.md --latest

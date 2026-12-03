@@ -20,7 +20,8 @@ import com.stormpanda.megingiard.ui.GamepadToggleCard
 import com.stormpanda.megingiard.ui.firstDeckItem
 import com.stormpanda.megingiard.update.AppReleaseInfo
 
-const val GS_OBTAINIUM_REPO_URL = "https://github.com/stormpanda/megingiard"
+// Megingiard r: the fork, whose releases can update it.
+const val GS_OBTAINIUM_REPO_URL = "https://github.com/rakkateichou/megingiard"
 const val GS_OBTAINIUM_FALLBACK_URL = "https://github.com/ImranR98/Obtainium"
 
 @Composable

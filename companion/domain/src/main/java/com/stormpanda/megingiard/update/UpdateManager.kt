@@ -22,7 +22,8 @@ import java.net.URL
 
 private const val TAG = "UpdateManager"
 
-private const val DEFAULT_RELEASES_API_URL = "https://api.github.com/repos/stormpanda/megingiard/releases/latest"
+// Megingiard r: the fork's releases (official ones are signed with another key and can't update it).
+private const val DEFAULT_RELEASES_API_URL = "https://api.github.com/repos/rakkateichou/megingiard/releases/latest"
 private const val TIMEOUT_CONNECT_MS = 8000
 private const val TIMEOUT_READ_MS = 10000
 

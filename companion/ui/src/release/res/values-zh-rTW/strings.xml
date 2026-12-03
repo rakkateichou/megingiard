@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Megingiard r: the fork's own name, for release builds. -->
+<resources>
+    <string name="app_name" translatable="false">Megingiard r</string>
+</resources>

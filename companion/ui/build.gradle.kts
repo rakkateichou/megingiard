@@ -74,6 +74,10 @@ android {
             }
         }
         release {
+            // Megingiard r: CI builds pass -PrBuild=<release number>, giving versions like 0.12.0-SNAPSHOT-r.3 (the
+            // release tag too, so Obtainium can compare them); local release builds are plain -r.
+            val rBuild = project.findProperty("rBuild") as String?
+            versionNameSuffix = if (rBuild.isNullOrBlank()) "-r" else "-r.$rBuild"
             val releaseSigningConfig = signingConfigs.findByName("release")
             if (releaseSigningConfig != null && releaseSigningConfig.storeFile?.exists() == true) {
                 signingConfig = releaseSigningConfig
